@@ -38,6 +38,21 @@
           <execution><id>report</id><phase>verify</phase><goals><goal>report</goal></goals></execution>
         </executions>
       </plugin>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId><artifactId>maven-jar-plugin</artifactId><version>3.5.1</version>
+        <configuration>
+          <archive><manifest><mainClass>et.edu.aau.blackout.ui.Launcher</mainClass></manifest></archive>
+        </configuration>
+        <!-- The distribution uses only ZIP/JAR compression. -->
+        <dependencies>
+          <dependency>
+            <groupId>org.codehaus.plexus</groupId><artifactId>plexus-archiver</artifactId><version>4.12.0</version>
+            <exclusions>
+              <exclusion><groupId>com.github.luben</groupId><artifactId>zstd-jni</artifactId></exclusion>
+            </exclusions>
+          </dependency>
+        </dependencies>
+      </plugin>
     </plugins>
   </build>
 </project>

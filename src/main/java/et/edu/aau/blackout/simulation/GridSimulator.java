@@ -1,0 +1,47 @@
+package et.edu.aau.blackout.simulation;
+
+import et.edu.aau.blackout.algorithms.*;
+import et.edu.aau.blackout.model.*;
+import et.edu.aau.blackout.network.*;
+import java.util.*;
+
+/** Stateless facade for deterministic supply analysis. */
+public final class GridSimulator {
+    private final RouteFinder finder = new DijkstraRouteFinder();
+    private final SupplyAllocator allocator = new SupplyAllocator(finder);
+
+    public AnalysisResult analyze(PowerGrid grid, GridState state) {
+        return analyze(grid, state, 0);
+    }
+
+    /** Caller-provided run numbers keep repeated analyses pure. */
+    public AnalysisResult analyze(PowerGrid grid, GridState state, long run) {
+        var allocation = allocator.allocate(grid, state);
+        var served = allocation.paths().keySet();
+        var affected = new TreeSet<String>();
+        int supplied = 0, missing = 0;
+        long weighted = 0, powered = 0;
+        for (var area : grid.ofType(ConsumerArea.class)) {
+            int kw = state.scaled(area.demandKw());
+            long weight = (6L - area.priority()) * kw;
+            weighted += weight;
+            if (served.contains(area.id())) {
+                supplied = Math.addExact(supplied, kw);
+                powered += weight;
+            } else {
+                affected.add(area.id());
+                missing = Math.addExact(missing, kw);
+            }
+        }
+        var loads = grid.ofType(Transformer.class).stream().map(t ->
+                new TransformerLoad(t.id(), allocation.load(t.id()), t.ratedCapacityKw())).toList();
+        var sources = grid.ofType(PowerSource.class).stream().map(s ->
+                new SourceLoad(s.id(), allocation.load(s.id()), s.capacityKw())).toList();
+        int overloads = (int) (loads.stream().filter(TransformerLoad::overloaded).count()
+                + sources.stream().filter(SourceLoad::overloaded).count());
+        var kpis = new Kpis(served.size(), affected.size(), supplied, missing, overloads,
+                weighted == 0 ? 100 : 100.0 * powered / weighted);
+        return new AnalysisResult(served, affected, allocation.feeders(), loads, sources,
+                List.of(), List.of(), kpis, state, run, allocation, false);
+    }
+}

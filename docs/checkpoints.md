@@ -21,9 +21,11 @@ Local evidence — 7 JUnit tests passed. JaCoCo showed 100% line coverage in mod
 
 ## 2 · Analysis
 
-- [ ] Check multi-source BFS and shortest supply allocations.
-- [ ] Check every single fault and the G0 and G5 loads.
-- [ ] Exercise live selection, failure and restoration on the canvas.
+- [x] Check multi-source BFS and shortest supply allocations.
+- [x] Check every single fault and the G0 and G5 loads.
+- [x] Exercise live selection, failure and restoration on the canvas.
+
+Local evidence — clean Maven verification passed 58 tests, including 41 individual faults. The JavaFX smoke check selected T2, failed it, checked the four affected IDs, restored it and selected the S1-T1 line.
 
 ## 3 · Core
 

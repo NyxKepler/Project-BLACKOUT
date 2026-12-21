@@ -4,7 +4,7 @@ BLACKOUT is a Java 21 and JavaFX teaching simulator for network connectivity and
 
 ## Build and launch
 
-Use JDK 21 and Maven 3.9 or later. Set JAVA_HOME to the JDK directory. From the repository root run
+Use JDK 21 and Maven 3.9.16 or later. Set JAVA_HOME to the JDK directory. From the repository root run
 
 ```sh
 mvn clean verify
