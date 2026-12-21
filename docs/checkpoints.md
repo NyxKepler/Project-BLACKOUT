@@ -29,9 +29,11 @@ Local evidence — clean Maven verification passed 58 tests, including 41 indivi
 
 ## 3 · Core
 
-- [ ] Verify deterministic recovery, explanations and stability.
-- [ ] Check G1–G4 and G6 and test report export.
-- [ ] Exercise dashboard controls, presets, highlighted routes and keyboard commands.
-- [ ] Record local evidence and distinguish remaining team checks.
+- [x] Verify deterministic recovery, explanations and stability.
+- [x] Check G1–G4 and G6 and test report export.
+- [x] Exercise dashboard controls, presets, highlighted routes and keyboard commands.
+- [x] Record local evidence and distinguish remaining team checks.
+
+Local evidence — 70 JUnit tests passed, including 1,000 seeded fault combinations. The headed walkthrough passed. See [verification](verification.md) for coverage, environment and remaining independent checks.
 
 Phases 4 and 5 are outside this delivery.

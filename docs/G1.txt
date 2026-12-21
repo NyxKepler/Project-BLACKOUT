@@ -1,0 +1,39 @@
+BLACKOUT  /  AAU sample grid     2026-12-21T09:49:11     Run 5
+Scenario     G1   Transformer T2
+Failed       T2
+Demand       ×1.0
+
+CURRENT SUPPLY
+Powered 8   Affected 4   Supplied 14.8 MW   Unserved 6.7 MW   Overloads 0
+
+ASSET                LOAD       RATING         USE  STATE
+T1                 6.0 MW       8.0 MW      75.00%  Energized
+T2                 0.0 MW       8.0 MW       0.00%  Failed
+T3                 5.0 MW      10.5 MW      47.62%  Energized
+T4                 3.8 MW       6.0 MW      63.33%  Energized
+S1                 6.0 MW      20.0 MW      30.00%  Energized
+S2                 8.8 MW      20.0 MW      44.00%  Energized
+
+AFFECTED AREAS
+H1       P1   Hospital H1                3.0 MW
+W1       P2   Water pump W1              1.5 MW
+R4       P5   Residential R4             1.2 MW
+R3       P5   Residential R3             1.0 MW
+
+RECOVERY PREVIEW  /  No switches changed
+1. Close TL1
+   H1 → T3 → S2             4.00 km   +3.0 MW
+   Projected T3   8.0 MW / 10.5 MW
+2. Close TL2
+   W1 → T3 → S2             3.50 km   +1.5 MW
+   Projected T3   9.5 MW / 10.5 MW
+3. Close TL3
+   R3 → T3 → S2             3.30 km   +1.0 MW
+   Projected T3   10.5 MW / 10.5 MW
+
+UNRESTORABLE
+R4     TRANSFORMER_CAPACITY    T3 has 1.0 MW spare, needs 1.2 MW.
+
+Teaching simulator, not for real grid operation.
+Recovery uses a priority-first greedy heuristic. A large critical load can block two smaller ones. Global optimality is not guaranteed. Line ratings are informational in Core.
+BLACKOUT is an educational network-connectivity and capacity simulation. It is not an electrical load-flow tool and does not provide real-world grid switching or operational safety advice.

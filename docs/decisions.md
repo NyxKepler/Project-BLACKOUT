@@ -14,3 +14,7 @@
 ## Team conventions
 
 Java 21, Maven, JavaFX 21.0.6, package `et.edu.aau.blackout`. Use four spaces, descriptive names and Javadoc for public contracts. Use `feature/<area>-<name>` branches and `type(scope): summary` commits. Include intent, tests and UI screenshots in pull requests. Require a second reviewer and green verification before merging. Reviewers and repository ownership require team assignment.
+
+## Core clarifications
+
+G3 lists the blocked areas in prose. D6 determines display order, so R1 (2,000 kW) precedes R4 (1,200 kW) among residential areas. The expected reasons are unchanged. The example fixes endpoint pairs and distance ranges. SampleGridFactory chooses explicit lengths within those ranges, gives each trunk 12,000 kW and all other edges 6,000 kW. D7 uses ALLOCATION_CONFLICT for a proposed closure that would invalidate the reserved allocation. Each candidate is replayed before reservation. This guards every accepted prefix and keeps rejected capacity available to later areas.

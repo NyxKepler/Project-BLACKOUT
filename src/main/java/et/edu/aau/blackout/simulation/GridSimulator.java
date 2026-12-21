@@ -44,4 +44,16 @@ public final class GridSimulator {
         return new AnalysisResult(served, affected, allocation.feeders(), loads, sources,
                 List.of(), List.of(), kpis, state, run, allocation, false);
     }
+
+    /** Preview switch closures without modifying the current network. */
+    public AnalysisResult recover(PowerGrid grid, GridState state) {
+        return recover(grid, state, 0);
+    }
+
+    public AnalysisResult recover(PowerGrid grid, GridState state, long run) {
+        var base = analyze(grid, state, run);
+        var plan = new RecoveryPlanner(finder).plan(grid, state, base.allocation());
+        return new AnalysisResult(base.energized(), base.affected(), base.feederOf(), base.loads(),
+                base.sourceLoads(), plan.routes(), plan.blocked(), base.kpis(), state, run, base.allocation(), true);
+    }
 }

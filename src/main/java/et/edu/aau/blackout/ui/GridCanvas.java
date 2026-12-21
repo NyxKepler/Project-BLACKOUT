@@ -39,14 +39,14 @@ final class GridCanvas extends Region {
         canvas.setWidth(getWidth());
         canvas.setHeight(getHeight());
         sx = getWidth() / 1100;
-        sy = getHeight() / 620;
-        radius = Math.max(12, Math.min(20, sy * 26));
+        sy = (getHeight() - 46) / 530;
+        radius = Math.max(12, Math.min(19, sy * 25));
         paint();
     }
 
     private Point2D point(String id) {
         var node = grid.node(id);
-        return new Point2D(node.x() * sx, node.y() * sy);
+        return new Point2D(node.x() * sx, (node.y() - 28) * sy + 8);
     }
 
     String hit(double x, double y) {
@@ -78,6 +78,19 @@ final class GridCanvas extends Region {
         g.setLineCap(StrokeLineCap.ROUND);
         g.setTextAlign(TextAlignment.CENTER);
         for (var edge : grid.lines().values()) wire(g, edge);
+        int index = 0;
+        for (var route : result.plan()) {
+            g.setStroke(ROUTE);
+            g.setLineWidth(4);
+            for (String id : route.lineIds()) {
+                var edge = grid.line(id);
+                var a = point(edge.from());
+                var b = point(edge.to());
+                g.strokeLine(a.getX(), a.getY(), b.getX(), b.getY());
+            }
+            var p = point(route.consumerId());
+            badge(g, p.getX(), p.getY() - radius - 19, Integer.toString(++index), ROUTE);
+        }
         for (var node : grid.nodes().values()) drawNode(g, node);
     }
 
@@ -154,7 +167,7 @@ final class GridCanvas extends Region {
         g.restore();
         double w = rated > 0 ? 108 : Math.min(74, 86 * sx);
         double labelY = y + r + 8;
-        g.setFill(Color.WHITE);
+        g.setFill(Color.rgb(255, 255, 255, .86));
         g.fillRoundRect(x - w / 2, labelY - 1, w, 31, 8, 8);
         g.setFont(Font.font("Segoe UI", FontWeight.BOLD, 12));
         g.setFill(INK);

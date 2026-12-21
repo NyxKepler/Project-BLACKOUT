@@ -1,0 +1,92 @@
+package et.edu.aau.blackout.ui;
+
+import et.edu.aau.blackout.application.*;
+import javafx.application.*;
+import javafx.event.Event;
+import javafx.scene.control.*;
+import javafx.scene.input.*;
+import javafx.scene.Scene;
+import javafx.stage.Stage;
+import java.awt.image.BufferedImage;
+import java.nio.file.*;
+import java.util.*;
+import javax.imageio.ImageIO;
+
+/** Optional headed UI smoke test. Run with the test classpath and JavaFX controls. */
+public final class Walkthrough extends Application {
+    private static volatile Throwable failure;
+
+    public static void main(String[] args) {
+        launch(args);
+        if (failure != null) throw new AssertionError(failure);
+    }
+
+    private static void press(Scene scene, KeyCode code) {
+        Event.fireEvent(scene, new KeyEvent(KeyEvent.KEY_PRESSED, "", "", code, false, false, false, false));
+    }
+    private static void check(boolean ok) {
+        if (!ok) throw new AssertionError("Unexpected dashboard state");
+    }
+    private static void capture(Scene scene, String suffix) throws Exception {
+        String base = System.getProperty("blackout.capture");
+        if (base == null) return;
+        var image = scene.snapshot(null);
+        int width = (int) image.getWidth(), height = (int) image.getHeight();
+        var out = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
+        for (int y = 0; y < height; y++) for (int x = 0; x < width; x++)
+            out.setRGB(x, y, image.getPixelReader().getArgb(x, y));
+        ImageIO.write(out, "png", Path.of(base + suffix + ".png").toFile());
+    }
+
+    @SuppressWarnings("unchecked")
+    @Override public void start(Stage stage) {
+        var c = new AppController();
+        var dashboard = new Dashboard(c, stage);
+        var scene = new Scene(dashboard, Integer.getInteger("blackout.width", 1340), Integer.getInteger("blackout.height", 850));
+        scene.getStylesheets().add(Objects.requireNonNull(getClass().getResource("/blackout.css")).toExternalForm());
+        dashboard.shortcuts(scene);
+        stage.setScene(scene);
+        stage.show();
+        Platform.runLater(() -> {
+            try {
+                check(scene.lookup("#fail").isDisabled());
+                var elements = (ComboBox<String>) scene.lookup("#elements");
+                var scenarios = (ComboBox<Scenario>) scene.lookup("#presets");
+                var grid = (GridCanvas) scene.lookup("#grid");
+                String line = grid.hit(200 * grid.getWidth() / 1100, 133.5 * (grid.getHeight() - 46) / 530 + 8);
+                check("S1-T1".equals(line));
+                elements.setValue(line);
+                press(scene, KeyCode.F);
+                check(c.affected().size() == 3);
+                press(scene, KeyCode.R);
+                check(!c.changed());
+                capture(scene, "-normal");
+                scenarios.setValue(Scenario.G1);
+                ((Button) scene.lookup("#load")).fire();
+                check(c.affected().getFirst().id().equals("H1"));
+                press(scene, KeyCode.SPACE);
+                check(c.current().result().plan().size() == 3);
+                capture(scene, "-g1");
+                var file = Files.createTempFile("blackout-walkthrough", ".txt");
+                check(c.export(Optional.of(file)));
+                check(Files.readString(file).contains("Close TL3"));
+                if (System.getProperty("blackout.capture") != null)
+                    Files.copy(file, Path.of(System.getProperty("blackout.capture") + "-G1.txt"), StandardCopyOption.REPLACE_EXISTING);
+                Files.delete(file);
+                elements.setValue("T2");
+                ((Button) scene.lookup("#restore")).fire();
+                check(!c.changed());
+                ((Button) scene.lookup("#reset")).fire();
+                check(c.current().preset() == Scenario.G0);
+                scenarios.setValue(Scenario.G5);
+                ((Button) scene.lookup("#load")).fire();
+                check(c.current().result().kpis().overloads() == 2);
+                capture(scene, "-g5");
+                System.out.println("PASS: line hit, F, R, scenario load, Space, plan, export, restore, reset, overloads");
+            } catch (Throwable ex) {
+                failure = ex;
+                ex.printStackTrace();
+            } finally { Platform.exit(); }
+        });
+    }
+}
