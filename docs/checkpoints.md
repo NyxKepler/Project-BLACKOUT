@@ -12,10 +12,12 @@ Each line is a separate work item for the team. Local verification and team revi
 
 ## 1 · Domain and network
 
-- [ ] Validate sealed nodes, lines and graph invariants.
-- [ ] Exercise immutable state transitions and both graph views.
-- [ ] Display the 18-node sample and check hand-computed G0–G6 fixtures.
-- [ ] Verify model and network tests before starting Phase 2.
+- [x] Validate sealed nodes, lines and graph invariants.
+- [x] Exercise immutable state transitions and both graph views.
+- [x] Display the 18-node sample and check hand-computed G0–G6 fixtures.
+- [x] Verify model and network tests before starting Phase 2.
+
+Local evidence — 7 JUnit tests passed. JaCoCo showed 100% line coverage in model and network. The JavaFX smoke check counted 18 labels on the visible stage.
 
 ## 2 · Analysis
 
