@@ -224,6 +224,7 @@ public final class AppController {
 
     private void message(String text) {
         var s = current();
+        record(text);
         state.set(new AppState(s.preset(), s.selected(), s.result(), text));
     }
 

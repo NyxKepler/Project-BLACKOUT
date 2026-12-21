@@ -10,7 +10,8 @@ import java.util.Objects;
 public final class MainApp extends Application {
     @Override public void start(Stage stage) {
         var bounds = Screen.getPrimary().getVisualBounds();
-        var dashboard = new Dashboard(new AppController(), stage);
+        var controller = new AppController();
+        var dashboard = new Dashboard(controller, stage);
         var scene = new Scene(dashboard, Math.min(1400, bounds.getWidth() - 24),
                 Math.min(940, bounds.getHeight() - 54));
         scene.getStylesheets().add(Objects.requireNonNull(getClass().getResource("/blackout.css")).toExternalForm());
@@ -20,6 +21,16 @@ public final class MainApp extends Application {
         stage.setMinHeight(Math.min(710, bounds.getHeight()));
         stage.setScene(scene);
         stage.show();
+        if (getParameters().getRaw().contains("--smoke")) {
+            controller.load(et.edu.aau.blackout.application.Scenario.G1);
+            controller.recover();
+            if (controller.display().plan().size() != 3 || !controller.apply() ||
+                    controller.display().kpis().suppliedKw() != 20300) throw new AssertionError("G1");
+            var json = new et.edu.aau.blackout.io.GridJson();
+            if (!json.encode(controller.grid(), controller.display().basedOn()).contains("TL7"))
+                throw new AssertionError("JSON export");
+            javafx.application.Platform.runLater(javafx.application.Platform::exit);
+        }
         if (Boolean.getBoolean("blackout.smoke")) javafx.application.Platform.runLater(javafx.application.Platform::exit);
     }
 }

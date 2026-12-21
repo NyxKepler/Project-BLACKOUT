@@ -1,32 +1,46 @@
-# Project-BLACKOUT
+# BLACKOUT 1.0
 
-An interactive teaching simulator for network connectivity and capacity. The sample contains two sources, four transformers, twelve consumer areas and twenty-three lines, including seven normally open ties.
+[![Java verification](https://github.com/NyxKepler/Project-BLACKOUT/actions/workflows/verify.yml/badge.svg)](https://github.com/NyxKepler/Project-BLACKOUT/actions/workflows/verify.yml)
 
-## Run Core
+BLACKOUT is a desktop teaching simulator for network connectivity, failures and capacity. The sample contains 2 sources, 4 transformers, 12 consumer areas and 23 lines, including 7 normally open ties.
 
-Use a Java 21 JDK and Maven 3.9.16 or later. Set `JAVA_HOME` to the JDK directory and run these commands from the repository root.
+**Teaching simulator, not for real grid operation.** This graph model does not calculate electrical load flow, voltage, current or frequency. It offers no operational or safety advice. Recovery uses a priority-first greedy heuristic. It cannot guarantee the global optimum.
+
+## Run on Windows x64
+
+Download the [Windows release](https://github.com/NyxKepler/Project-BLACKOUT/releases/tag/v1.0), extract the entire ZIP and open **BLACKOUT.exe** inside the BLACKOUT folder. Keep the runtime and app folders together. No IDE or separate Java installation is required.
+
+[Illustrated guide](docs/BLACKOUT-guide.pdf) · [Slides](docs/BLACKOUT-demo.pptx) · [Five-minute demo](docs/demo.md) · [Sample grid](examples/AAU-grid.json) · [G1 report](docs/G1.txt)
+
+![Recovery preview for the T2 failure](docs/recovery.png)
+
+## First experiment
+
+1. Choose **G1** and press **Load**. Transformer T2 fails. Four areas lose power.
+2. Press **Space**. The planner reserves the remaining 5.5 MW at T3 for H1, W1 and R3. Review the numbered routes and R4's explanation. Press **Ctrl+E** to save the preview.
+3. Select **Preview after** to inspect the projection. **Apply plan** changes the simulated switch positions, leaving T2 failed. T3 reaches its exact rating and 11 areas have power.
+4. Compare with **Show before**, return to **Show current**, or use **Ctrl+Z** and **Ctrl+Y** to undo and redo. A later fault invalidates the previous proposal.
+5. Try **G2** for a hypothetical load-shedding advisory, **G5** for overloads and **G0** for the 41-case N−1 ranking. The **Heat** overlay shows higher residual weighted demand in red.
+
+Select any node or line with the mouse or list. Use **F** to fail and **R** to restore only the selected element. Open **Inspector** to see connections. Change demand with the 0.8–1.5 slider. Use **File** to save or open JSON. The file contains the topology and current simulated state. Undo history, theme and scans are session-only.
+
+## Build from source
+
+Use JDK 21 and Maven 3.9.16 or later with JAVA_HOME pointing to a full JDK. Run from the repository root.
 
 ```sh
 mvn clean verify
 mvn javafx:run
 ```
 
-The build pins JavaFX 21.0.6, JUnit 5.11.4 and JaCoCo 0.8.14. Verification checks the engine package boundaries and an 85% line coverage minimum per non-UI package. Open `target/site/jacoco/index.html` for the report.
+On Windows, after the Maven build, run the following PowerShell scripts to generate API docs and test the portable application.
 
-## Try a transformer failure
+```powershell
+./scripts/api-docs.ps1
+./scripts/package-windows.ps1
+./scripts/check-package.ps1
+```
 
-1. Select **G1 · Transformer T2** and press **Load**. Four areas lose power. The current supply drops to 14.8 MW.
-2. Press **Recover** or Space. The blue routes show three proposed tie closures. T3 would carry exactly 10.5 MW. R4 needs 1.2 MW when just 1.0 MW remains.
-3. Inspect **Recovery** and **Unrestorable**. Current KPIs stay unchanged during the preview. Export the proposal with **Ctrl+E**.
-4. Select T2 and press **R** to restore it. Use **F** to fail a selected line or node. Several faults can coexist. Each change discards the previous preview and recomputes supply.
-5. Load **G5** to compare overloads on T1 and T2, or **G6** to see how loss of both sources affects every area.
+The build pins JavaFX 21.0.6, Gson 2.13.2, JUnit 5.11.4 and JaCoCo 0.8.14. Verification checks package boundaries and an 85% minimum per non-UI package. View coverage in `target/site/jacoco/index.html` and API docs in `target/api/index.html`.
 
-The full G0–G6 scenarios are available in the selector. **Reset** returns to G0. Core stops at recovery preview. Applying plans, undo history, N−1 scans and other Phase 4 features are outside this version.
-
-## Evidence and design
-
-[Decisions](docs/decisions.md) · [Phase checkpoints](docs/checkpoints.md) · [Verification](docs/verification.md) · [G1 dashboard](docs/recovery.png) · [Example export](docs/G1.txt)
-
-The UI sends commands through the application controller. The simulator runs graph analysis on immutable state. Only the UI uses JavaFX scene classes. The recovery planner filters candidates by available source and transformer capacity and checks each proposed closure against a fresh allocation.
-
-**Teaching simulator, not for real grid operation.** Recovery is a priority-first greedy heuristic. A large critical load can block smaller ones. Core displays line ratings and enforces transformer and source ratings during planning. BLACKOUT does not calculate voltage, frequency or electrical load flow and provides no operational safety advice.
+[Architecture and OOP](docs/architecture.md) · [Design decisions](docs/decisions.md) · [Verification](docs/verification.md) · [Checkpoints](docs/checkpoints.md)

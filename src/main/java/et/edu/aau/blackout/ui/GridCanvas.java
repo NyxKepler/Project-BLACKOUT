@@ -86,7 +86,7 @@ final class GridCanvas extends Region {
         for (var edge : grid.lines().values()) {
             var a = point(edge.from());
             var d = point(edge.to()).subtract(a);
-            double t = Math.clamp(p.subtract(a).dotProduct(d) / d.dotProduct(d), 0, 1);
+            double t = d.dotProduct(d) == 0 ? 0 : Math.clamp(p.subtract(a).dotProduct(d) / d.dotProduct(d), 0, 1);
             double distance = p.distance(a.add(d.multiply(t)));
             if (distance < best) {
                 best = distance;

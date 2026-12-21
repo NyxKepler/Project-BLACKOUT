@@ -110,7 +110,8 @@ final class ResultsPane extends VBox {
                 if (id == null) empty("Select a node or line to inspect its connections and load.");
                 else if (grid.nodes().containsKey(id)) {
                     var n = grid.node(id);
-                    row(id, n.name() + "    ·    " + n.describe(), r.basedOn().failed().contains(id) ? "Failed" :
+                    row(id, n.name() + "    ·    " + (n instanceof et.edu.aau.blackout.model.ConsumerArea a ?
+                            "P" + a.priority() + " demand " + formatMw(r.basedOn().scaled(a.demandKw())) : n.describe()), r.basedOn().failed().contains(id) ? "Failed" :
                             r.allocation().reached().contains(id) ? "Energized" : "No power");
                     row("Throughput", formatMw(r.allocation().load(id)), n.getType().toString());
                     for (var line : grid.lines().values()) if (id.equals(line.from()) || id.equals(line.to()))
