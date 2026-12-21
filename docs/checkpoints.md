@@ -1,0 +1,33 @@
+# Delivery checkpoints
+
+Each line is a separate work item for the team. Local verification and team review are tracked independently.
+
+## 0 · Foundation
+
+- [x] Connect a local Maven project to the existing repository.
+- [x] Record D1–D10, code conventions and package contracts.
+- [x] Configure JavaFX, JUnit, JaCoCo and push / pull request CI.
+- [ ] Team owners assign reviewers and enable required reviews on main.
+- [ ] Each team member launches the shell and contributes their own commit.
+
+## 1 · Domain and network
+
+- [ ] Validate sealed nodes, lines and graph invariants.
+- [ ] Exercise immutable state transitions and both graph views.
+- [ ] Display the 18-node sample and check hand-computed G0–G6 fixtures.
+- [ ] Verify model and network tests before starting Phase 2.
+
+## 2 · Analysis
+
+- [ ] Check multi-source BFS and shortest supply allocations.
+- [ ] Check every single fault and the G0 and G5 loads.
+- [ ] Exercise live selection, failure and restoration on the canvas.
+
+## 3 · Core
+
+- [ ] Verify deterministic recovery, explanations and stability.
+- [ ] Check G1–G4 and G6 and test report export.
+- [ ] Exercise dashboard controls, presets, highlighted routes and keyboard commands.
+- [ ] Record local evidence and distinguish remaining team checks.
+
+Phases 4 and 5 are outside this delivery.
