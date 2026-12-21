@@ -16,13 +16,13 @@ public final class ReportService {
     public static final String LIMITS = "BLACKOUT is an educational network-connectivity and capacity simulation. "
             + "It is not an electrical load-flow tool and does not provide real-world grid switching or operational safety advice.";
     public static final String GREEDY = "Recovery uses a priority-first greedy heuristic. A large critical load can block "
-            + "two smaller ones. Global optimality is not guaranteed. Line ratings are informational in Core.";
+            + "two smaller ones. Global optimality is not guaranteed. Planning enforces source, transformer and line ratings.";
 
     public String render(PowerGrid grid, AnalysisResult r, String scenario, LocalDateTime time) {
         var b = new StringBuilder();
         var k = r.kpis();
         try (var f = new Formatter(b, Locale.ROOT)) {
-            f.format("BLACKOUT  /  AAU sample grid     %s     Run %d%n", time.withNano(0), r.runNumber());
+            f.format("BLACKOUT  /  Grid simulation     %s     Run %d%n", time.withNano(0), r.runNumber());
             f.format("Scenario     %s%nFailed       %s%nDemand       ×%s%n%n", scenario,
                     r.basedOn().failed().isEmpty() ? "None" : String.join(", ", r.basedOn().failed()), r.basedOn().demandScale());
             f.format("CURRENT SUPPLY%nPowered %d   Affected %d   Supplied %s   Unserved %s   Overloads %d%n%n",
@@ -30,6 +30,7 @@ public final class ReportService {
             f.format("%-12s %12s %12s %11s  %s%n", "ASSET", "LOAD", "RATING", "USE", "STATE");
             for (var t : r.loads()) row(f, r, t.id(), t.loadKw(), t.ratedKw());
             for (var s : r.sourceLoads()) row(f, r, s.id(), s.loadKw(), s.ratedKw());
+            for (var l : grid.lines().values()) row(f, r, l.id(), r.allocation().load(l.id()), l.capacityKw());
             f.format("%nAFFECTED AREAS%n");
             if (r.affected().isEmpty()) f.format("None%n");
             for (var a : grid.ofType(ConsumerArea.class).stream().filter(c -> r.affected().contains(c.id()))
@@ -59,6 +60,9 @@ public final class ReportService {
                 if (r.unrestorable().isEmpty()) f.format("None%n");
                 for (var u : r.unrestorable()) f.format("%-6s %-23s %s%n", u.consumerId(), u.reason(), u.detail());
             }
+            var advisor = new et.edu.aau.blackout.algorithms.LoadShedAdvisor();
+            for (var u : r.unrestorable()) advisor.suggest(grid, r.basedOn(), r.allocation(), r.plan(), u)
+                    .ifPresent(advice -> f.format("%n%s%n", advice));
             f.format("%n%s%n%s%n%s%n", NOTICE, GREEDY, LIMITS);
         }
         return b.toString();
@@ -66,7 +70,8 @@ public final class ReportService {
 
     private static void row(Formatter f, AnalysisResult r, String id, int load, int rating) {
         String status = r.basedOn().failed().contains(id) ? "Failed" : load > rating ? "Overloaded" :
-                r.allocation().reached().contains(id) ? "Energized" : "No power";
+                r.basedOn().open().contains(id) ? "Open" :
+                r.allocation().reached().contains(id) || r.allocation().flow().containsKey(id) ? "Energized" : "No power";
         f.format("%-12s %12s %12s %10.2f%%  %s%n", id, formatMw(load), formatMw(rating), 100.0 * load / rating, status);
     }
 

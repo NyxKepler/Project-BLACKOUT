@@ -82,6 +82,52 @@ public final class Walkthrough extends Application {
                 ((Button) scene.lookup("#load")).fire();
                 check(c.current().result().kpis().overloads() == 2);
                 capture(scene, "-g5");
+                var slider = (Slider) scene.lookup("#demand");
+                slider.setValue(100);
+                check(c.display().kpis().overloads() == 0);
+                scenarios.setValue(Scenario.G1);
+                ((Button) scene.lookup("#load")).fire();
+                ((Button) scene.lookup("#recover")).fire();
+                ((Button) scene.lookup("#compare")).fire();
+                check(c.display().affected().size() == 1);
+                ((Button) scene.lookup("#apply")).fire();
+                check(c.display().kpis().suppliedKw() == 20300);
+                capture(scene, "-applied");
+                ((Button) scene.lookup("#compare")).fire();
+                check(c.display().affected().size() == 4);
+                ((Button) scene.lookup("#undo")).fire();
+                check(c.current().result().affected().size() == 4);
+                ((Button) scene.lookup("#redo")).fire();
+                check(c.current().result().affected().size() == 1);
+                scenarios.setValue(Scenario.G2);
+                ((Button) scene.lookup("#load")).fire();
+                press(scene, KeyCode.SPACE);
+                check(c.advice().getFirst().contains("R4"));
+                capture(scene, "-advice");
+                scenarios.setValue(Scenario.G0);
+                ((Button) scene.lookup("#load")).fire();
+                if (System.getProperty("blackout.capture") != null)
+                    check(c.saveGrid(Path.of(System.getProperty("blackout.capture") + "-sample.json")));
+                ((Button) scene.lookup("#theme")).fire();
+                ((Button) scene.lookup("#scan")).fire();
+                var timer = new javafx.animation.PauseTransition(javafx.util.Duration.seconds(15));
+                Object wait = new Object();
+                timer.setOnFinished(e -> Platform.exitNestedEventLoop(wait, false));
+                c.property().addListener((o, a, b) -> {
+                    if (timer.getStatus() == javafx.animation.Animation.Status.RUNNING && !c.impacts().isEmpty())
+                        Platform.runLater(() -> Platform.exitNestedEventLoop(wait, true));
+                });
+                timer.play();
+                check(Boolean.TRUE.equals(Platform.enterNestedEventLoop(wait)));
+                timer.stop();
+                check(c.impacts().size() == 41);
+                capture(scene, "-scan");
+                elements.setValue("S1");
+                ((Button) scene.lookup("#tab7")).fire();
+                capture(scene, "-inspect");
+                ((Button) scene.lookup("#tab6")).fire();
+                check(!c.events().isEmpty());
+                System.out.println("PASS: compare, apply, undo/redo, scale, advice, heat, dark, inspector, log");
                 System.out.println("PASS: line hit, F, R, scenario load, Space, plan, export, restore, reset, overloads");
             } catch (Throwable ex) {
                 failure = ex;

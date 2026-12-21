@@ -4,6 +4,9 @@ import et.edu.aau.blackout.application.*;
 import et.edu.aau.blackout.model.*;
 import et.edu.aau.blackout.services.ReportService;
 import javafx.geometry.*;
+import et.edu.aau.blackout.simulation.ContingencyAnalyzer;
+import et.edu.aau.blackout.network.PowerGrid;
+import javafx.concurrent.Task;
 import javafx.scene.Scene;
 import javafx.scene.control.*;
 import javafx.scene.input.*;
@@ -25,7 +28,14 @@ final class Dashboard extends BorderPane {
     private final Label status = label("", "status"), selection = label("", "detail");
     private final Label[] values = new Label[5];
     private final Label scenario = label("", "caption");
-    private boolean syncing;
+    private boolean syncing, dark;
+    private PowerGrid drawn;
+    private final Button apply, compare, undo, redo, scan;
+    private final Slider demand = new Slider(80, 150, 100);
+    private final ProgressBar gauge = new ProgressBar();
+    private final Label multiplier = label("", "caption"), score = label("", "strong");
+    private final CheckBox heat = new CheckBox("Heat");
+    private Task<List<ContingencyAnalyzer.Impact>> running;
 
     Dashboard(AppController controller, Stage owner) {
         this.owner = owner;
@@ -35,6 +45,13 @@ final class Dashboard extends BorderPane {
         results = new ResultsPane(controller);
         fail = button("Fail", "fail", () -> change(true));
         restore = button("Restore", "restore", () -> change(false));
+        apply = button("Apply plan", "apply", () -> { if (controller.apply()) results.show(1); });
+        compare = button("Preview after", "compare", () -> { controller.compare(); results.show(1); });
+        undo = button("Undo", "undo", controller::undo);
+        redo = button("Redo", "redo", controller::redo);
+        scan = button("N−1 scan", "scan", this::scan);
+        heat.setId("heat");
+        heat.setOnAction(e -> render());
         setTop(header());
         var diagram = new VBox(0, diagramTitle(), canvas, legend());
         diagram.getStyleClass().add("card");
@@ -83,8 +100,23 @@ final class Dashboard extends BorderPane {
         presets.setValue(Scenario.G0);
         presets.setId("presets");
         presets.setPrefWidth(200);
-        var h = new HBox(10, bolt, label("BLACKOUT", "brand"), label("GRID SIMULATOR", "subtitle"),
-                space(), presets, button("Load", "load", () -> load(presets.getValue())),
+        var open = new MenuItem("Open grid…");
+        var save = new MenuItem("Save grid…");
+        open.setOnAction(e -> json(false));
+        save.setOnAction(e -> json(true));
+        var files = new MenuButton("File", null, open, save);
+        files.setId("files");
+        var theme = new Button("Dark");
+        theme.setId("theme");
+        theme.setOnAction(e -> {
+            dark = !dark;
+            theme.setText(dark ? "Light" : "Dark");
+            getStyleClass().remove("night");
+            if (dark) getStyleClass().add("night");
+            render();
+        });
+        var h = new HBox(7, bolt, label("BLACKOUT", "brand"), space(), files, presets,
+                button("Load", "load", () -> load(presets.getValue())), undo, redo, theme,
                 button("Reset", "reset", this::reset), button("Help", "help", this::help),
                 button("Export report", "export", this::export));
         h.setAlignment(Pos.CENTER_LEFT);
@@ -105,6 +137,11 @@ final class Dashboard extends BorderPane {
             HBox.setHgrow(card, Priority.ALWAYS);
             row.getChildren().add(card);
         }
+        gauge.setMaxWidth(Double.MAX_VALUE);
+        var meter = new VBox(3, label("Resilience", "caption"), score, gauge);
+        meter.getStyleClass().addAll("card", "metric");
+        meter.setMinWidth(159);
+        row.getChildren().add(meter);
         return row;
     }
 
@@ -130,14 +167,30 @@ final class Dashboard extends BorderPane {
         }
         var recover = button("Recover", "recover", this::recover);
         recover.setMaxWidth(Double.MAX_VALUE);
-        var note = label("Priority-first greedy heuristic. A large load can block smaller ones. The preview leaves switches unchanged.", "hint");
+        var note = label("Priority-first greedy heuristic. Apply only closes healthy ties.", "hint");
         note.setWrapText(true);
         note.setMinHeight(Region.USE_PREF_SIZE);
-        var controls = new VBox(9, label("Fault controls", "heading"), elements, selection,
-                buttons, new Separator(), recover, note);
-        controls.setPrefWidth(220);
-        controls.setMinWidth(206);
-        controls.setMaxWidth(220);
+        apply.setMaxWidth(Double.MAX_VALUE);
+        compare.setMaxWidth(Double.MAX_VALUE);
+        HBox.setHgrow(recover, Priority.ALWAYS);
+        HBox.setHgrow(apply, Priority.ALWAYS);
+        demand.setId("demand");
+        demand.setBlockIncrement(1);
+        demand.valueProperty().addListener((obs, a, b) -> {
+            multiplier.setText(String.format(Locale.ROOT, "Demand    ×%.2f", b.doubleValue() / 100));
+            if (!syncing && !demand.isValueChanging()) controller.scale(Math.round(b.doubleValue()) / 100.0);
+        });
+        demand.valueChangingProperty().addListener((obs, a, moving) -> {
+            if (!moving && !syncing) controller.scale(Math.round(demand.getValue()) / 100.0);
+        });
+        var scanRow = new HBox(12, scan, heat);
+        scanRow.setAlignment(Pos.CENTER_LEFT);
+        var controls = new VBox(6, label("Grid controls", "heading"), elements, selection,
+                buttons, new HBox(6, recover, apply), compare, multiplier, demand, scanRow, note);
+        controls.setMinHeight(Region.USE_PREF_SIZE);
+        controls.setPrefWidth(242);
+        controls.setMinWidth(228);
+        controls.setMaxWidth(242);
         controls.getStyleClass().addAll("card", "controls");
         return controls;
     }
@@ -155,10 +208,9 @@ final class Dashboard extends BorderPane {
         key.getStyleClass().add("legend");
         key.setAlignment(Pos.CENTER);
         String[] names = {"●  Energized", "●  No power", "▲  Overload", "×  Failed", "– –  Open tie", "━━  Proposed"};
-        String[] colors = {"#007856", "#B64600", "#975500", "#596471", "#54677E", "#0072B2"};
         for (int i = 0; i < names.length; i++) {
             var text = label(names[i], "key");
-            text.setStyle("-fx-text-fill: " + colors[i]);
+            text.getStyleClass().add("cue" + i);
             key.getChildren().add(text);
         }
         return key;
@@ -166,21 +218,41 @@ final class Dashboard extends BorderPane {
 
     private void render() {
         var state = controller.current();
-        var r = state.result();
+        var r = controller.display();
         var k = r.kpis();
         syncing = true;
+        if (drawn != controller.grid()) {
+            drawn = controller.grid();
+            elements.getItems().setAll(drawn.nodes().keySet());
+            elements.getItems().addAll(drawn.lines().keySet());
+        }
+        if (controller.impacts().isEmpty()) heat.setSelected(false);
+        heat.setDisable(controller.impacts().isEmpty());
         elements.setValue(state.selected());
+        demand.setValue(r.basedOn().demandScale() * 100);
+        multiplier.setText(String.format(Locale.ROOT, "Demand    ×%.2f", r.basedOn().demandScale()));
+        demand.setDisable(controller.comparing());
         syncing = false;
-        fail.setDisable(!state.canFail());
-        restore.setDisable(!state.canRestore());
+        fail.setDisable(controller.comparing() || !state.canFail());
+        restore.setDisable(controller.comparing() || !state.canRestore());
+        apply.setDisable(state.result().plan().isEmpty());
+        undo.setDisable(!controller.canUndo());
+        redo.setDisable(!controller.canRedo());
+        compare.setDisable(!controller.canCompare());
+        compare.setText(controller.toggleLabel());
+        gauge.setProgress(k.resilience() / 100);
+        score.setText(String.format(Locale.ROOT, "%.1f%%", k.resilience()) +
+                (!controller.comparing() && !r.plan().isEmpty() ?
+                String.format(Locale.ROOT, " → %.1f%%", controller.projection().kpis().resilience()) : ""));
         values[0].setText(k.powered() + " / " + (k.powered() + k.affected()));
         values[1].setText(Integer.toString(k.affected()));
         values[2].setText(formatMw(k.suppliedKw()));
         values[3].setText(formatMw(k.unservedKw()));
         values[4].setText(Integer.toString(k.overloads()));
         for (int i : new int[]{1, 3, 4}) values[i].setStyle((i == 4 ? k.overloads() : k.affected()) == 0 ?
-                "" : "-fx-text-fill: #B84608");
-        scenario.setText(state.preset().toString() + (state.preset().state(controller.grid()).equals(r.basedOn()) ? "" : "   ·   Modified"));
+                "" : dark ? "-fx-text-fill: #FFB378" : "-fx-text-fill: #B84608");
+        scenario.setText(controller.comparing() ? (r.recoveryRequested() ? "Before switching" : "Projected after switching")
+                : heat.isSelected() ? "Heat by weighted loss after recovery" : controller.scenarioName());
         String id = state.selected();
         if (id == null) selection.setText("Click a symbol or line on the map, or use the list above.");
         else if (controller.grid().nodes().containsKey(id)) {
@@ -193,9 +265,55 @@ final class Dashboard extends BorderPane {
             selection.setText(line.from() + " – " + line.to() + "   " + position + (state.canRestore() ? " × Failed" : "")
                     + "\n" + String.format(Locale.ROOT, "%.2f km   ·   ", line.lengthKm()) + formatMw(line.capacityKw()));
         }
+        canvas.configure(drawn, dark, heat.isSelected() ? controller.impacts() : List.of());
         canvas.show(r, id);
         results.render();
         status.setText(state.message());
+    }
+
+    private void json(boolean save) {
+        var chooser = new FileChooser();
+        chooser.setTitle(save ? "Save grid" : "Open grid");
+        chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("Grid JSON", "*.json"));
+        if (save) chooser.setInitialFileName("blackout-grid.json");
+        var file = save ? chooser.showSaveDialog(owner) : chooser.showOpenDialog(owner);
+        if (file == null) return;
+        boolean ok = save ? controller.saveGrid(file.toPath()) : controller.openGrid(file.toPath());
+        if (!ok) {
+            var alert = new Alert(Alert.AlertType.ERROR, controller.current().message());
+            alert.initOwner(owner);
+            alert.showAndWait();
+        } else if (!save) results.show(0);
+    }
+
+    private void scan() {
+        if (running != null) return;
+        long version = controller.revision();
+        var grid = controller.grid();
+        var state = controller.current().result().basedOn();
+        var job = new Task<List<ContingencyAnalyzer.Impact>>() {
+            @Override protected List<ContingencyAnalyzer.Impact> call() {
+                return new ContingencyAnalyzer().scan(grid, state);
+            }
+        };
+        running = job;
+        scan.setDisable(true);
+        status.setText("Scanning single failures…");
+        job.setOnSucceeded(e -> {
+            running = null;
+            scan.setDisable(false);
+            if (controller.publishScan(version, job.getValue())) {
+                heat.setSelected(!job.getValue().isEmpty());
+                render();
+                results.show(5);
+            } else status.setText("The grid changed. Run N−1 scan again.");
+        });
+        job.setOnFailed(e -> {
+            running = null;
+            scan.setDisable(false);
+            status.setText("The scan could not finish. Check the loaded grid.");
+        });
+        Thread.ofPlatform().daemon().name("blackout-scan").start(job);
     }
 
     private void change(boolean failing) {
@@ -246,7 +364,7 @@ final class Dashboard extends BorderPane {
         alert.setHeaderText("Using the teaching simulator");
         alert.setContentText("Load a scenario or select equipment and press F to fail it. R restores only the selection. "
                 + "Use Space to preview recovery and Ctrl+E to export. P1 is the highest priority. "
-                + "Current loads stay unchanged. Blue routes show hypothetical switches.\n\n"
+                + "Apply closes the proposed switches. Ctrl+Z undoes and Ctrl+Y redoes. N−1 ranks additional faults. Red heat marks greater weighted loss. Export uses the live state.\n\n"
                 + ReportService.GREEDY + "\n\n" + ReportService.LIMITS);
         alert.showAndWait();
     }
@@ -255,6 +373,8 @@ final class Dashboard extends BorderPane {
         scene.addEventFilter(KeyEvent.KEY_PRESSED, event -> {
             if (presets.isShowing() || elements.isShowing()) return;
             if (event.isControlDown() && event.getCode() == KeyCode.E) export();
+            else if (event.isControlDown() && event.getCode() == KeyCode.Z) controller.undo();
+            else if (event.isControlDown() && event.getCode() == KeyCode.Y) controller.redo();
             else if (!event.isControlDown() && !event.isAltDown()) {
                 switch (event.getCode()) {
                     case F -> change(true);

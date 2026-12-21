@@ -30,11 +30,11 @@ public final class RecoveryPlanner {
                 .thenComparing(ConsumerArea::id);
     }
 
-    private record Limits(Map<String, Integer> flow, int demand, boolean checkSources) implements RouteConstraint {
+    private record Limits(Map<String, Integer> flow, int demand, boolean checkSources, boolean checkLines) implements RouteConstraint {
         public boolean canTraverse(GridNode node) {
             return !(node instanceof Transformer t) || t.ratedCapacityKw() - flow.getOrDefault(t.id(), 0) >= demand;
         }
-        public boolean canUse(PowerLine line) { return true; } // Core displays line ratings.
+        public boolean canUse(PowerLine line) { return !checkLines || line.capacityKw() - flow.getOrDefault(line.id(), 0) >= demand; }
         public boolean canTerminateAt(PowerSource s) {
             return !checkSources || s.capacityKw() - flow.getOrDefault(s.id(), 0) >= demand;
         }
@@ -56,7 +56,7 @@ public final class RecoveryPlanner {
                 continue;
             }
             int demand = state.scaled(area.demandKw());
-            var route = finder.find(full, id, new Limits(flow, demand, true));
+            var route = finder.find(full, id, new Limits(flow, demand, true, true));
             if (route.isEmpty()) {
                 blocked.add(diagnose(full, id, demand, flow));
                 continue;
@@ -94,13 +94,16 @@ public final class RecoveryPlanner {
         for (var s : grid.ofType(PowerSource.class)) {
             if (actual.load(s.id()) > s.capacityKw()) return s.id() + " would be overloaded.";
         }
+        for (var line : grid.lines().values()) {
+            if (actual.load(line.id()) > line.capacityKw()) return line.id() + " would be overloaded.";
+        }
         return null;
     }
 
     private Unrestorable diagnose(WorkingGraph graph, String id, int demand, Map<String, Integer> flow) {
         var any = finder.find(graph, id, DijkstraRouteFinder.UNLIMITED);
         if (any.isEmpty()) return new Unrestorable(id, NO_PATH, "No healthy path to an active source.");
-        var transformersOnly = new Limits(flow, demand, false);
+        var transformersOnly = new Limits(flow, demand, false, false);
         var viable = finder.find(graph, id, transformersOnly);
         if (viable.isEmpty()) {
             for (String node : any.get().nodeIds()) {
@@ -110,6 +113,14 @@ public final class RecoveryPlanner {
             }
             throw new IllegalStateException("Inconsistent transformer constraint");
         }
+        var withSource = finder.find(graph, id, new Limits(flow, demand, true, false));
+        if (withSource.isPresent()) {
+            for (String edge : withSource.get().lineIds()) {
+                int rating = graph.grid().line(edge).capacityKw();
+                if (rating - flow.getOrDefault(edge, 0) < demand)
+                    return capacity(id, LINE_CAPACITY, edge, rating, flow, demand);
+            }
+        }
         var source = (PowerSource) graph.grid().node(viable.get().sourceId());
         return capacity(id, SOURCE_CAPACITY, source.id(), source.capacityKw(), flow, demand);
     }
@@ -117,6 +128,6 @@ public final class RecoveryPlanner {
     private static Unrestorable capacity(String id, Reason reason, String element, int rating,
                                           Map<String, Integer> flow, int demand) {
         int spare = Math.max(0, rating - flow.getOrDefault(element, 0));
-        return new Unrestorable(id, reason, element + " has " + formatMw(spare) + " spare, needs " + formatMw(demand) + ".");
+        return new Unrestorable(id, reason, element, element + " has " + formatMw(spare) + " spare, needs " + formatMw(demand) + ".");
     }
 }

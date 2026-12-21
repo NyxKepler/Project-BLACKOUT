@@ -26,6 +26,7 @@
 .combo-box .list-view .list-cell:filled:selected, .combo-box .list-view .list-cell:filled:hover { -fx-text-fill: white; }
 .header .button { -fx-background-color: #203f5e; -fx-border-color: #40607e; -fx-text-fill: white; }
 #export { -fx-background-color: #74e6c8; -fx-text-fill: #0c3941; -fx-border-color: transparent; }
+#apply { -fx-background-color: #0c735c; -fx-text-fill: white; -fx-border-color: transparent; -fx-padding: 8 8; }
 #recover { -fx-background-color: #006da8; -fx-text-fill: white; -fx-border-color: transparent; -fx-padding: 8 14; }
 #fail { -fx-background-color: #fff1e9; -fx-border-color: #f5c2ab; -fx-text-fill: #a63e0b; }
 #restore { -fx-background-color: #e6f8f2; -fx-border-color: #afe0ce; -fx-text-fill: #00694b; }
@@ -38,7 +39,7 @@
 .value { -fx-font-size: 22px; -fx-text-fill: #183753; -fx-font-weight: bold; }
 #value0 { -fx-text-fill: #007552; }
 .heading { -fx-font-size: 16px; -fx-font-weight: bold; -fx-text-fill: #122e49; }
-.controls { -fx-padding: 14; }
+.controls { -fx-padding: 10 13; }
 .detail { -fx-font-size: 13px; -fx-text-fill: #38536b; }
 .hint { -fx-font-size: 12px; -fx-text-fill: #536a7f; }
 .diagram-title { -fx-padding: 8 16 6 16; -fx-border-color: transparent transparent #edf2f6 transparent; }
@@ -56,4 +57,27 @@
 .progress-bar.over > .bar { -fx-background-color: #e69f00; }
 .progress-bar > .track { -fx-background-color: #e8eef3; }
 .status { -fx-font-size: 12px; -fx-text-fill: #1d5072; }
+.header .button { -fx-padding: 6 10; }
+#files { -fx-background-color: #284762; -fx-background-radius: 6; }
+#files > .label { -fx-text-fill: white; -fx-font-weight: bold; }
+#files > .arrow-button > .arrow { -fx-background-color: white; }
+.strip .button { -fx-padding: 4 10; }
+.night { -fx-background-color: #0b1927; }
+.night .card { -fx-background-color: #142638; -fx-border-color: #31485e; }
+.night .label, .night .check-box, .night #value0, .night .value { -fx-text-fill: #def1ff; }
+.night .hint, .night .caption, .night .limits, .night .detail { -fx-text-fill: #bbcede; }
+.night .result-row, .night .diagram-title, .night .strip { -fx-border-color: transparent transparent #31485e transparent; }
+.night .strip .button { -fx-text-fill: #cbdbeb; }
+.night .strip .current, .night .strip .button:hover { -fx-background-color: #24547b; -fx-text-fill: white; }
+.night .context-menu .label { -fx-text-fill: #16314a; }
+.night .context-menu .menu-item:focused .label { -fx-text-fill: white; }
 .limits { -fx-font-size: 11px; -fx-text-fill: #50697e; }
+.cue0 { -fx-text-fill: #007856; }
+.cue1 { -fx-text-fill: #B64600; }
+.cue2 { -fx-text-fill: #975500; }
+.cue3, .cue4 { -fx-text-fill: #54677E; }
+.cue5 { -fx-text-fill: #0072B2; }
+.night .cue0 { -fx-text-fill: #5fe7bd; }
+.night .cue1 { -fx-text-fill: #ff9e78; }
+.night .cue2 { -fx-text-fill: #ffca52; }
+.night .cue5 { -fx-text-fill: #69caff; }
