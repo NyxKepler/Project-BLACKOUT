@@ -6,4 +6,4 @@ if (!$process.WaitForExit(60000)) {
     throw "The packaged application did not exit its smoke test within one minute."
 }
 if ($process.ExitCode -ne 0) { throw "Packaged smoke check failed with $($process.ExitCode)." }
-Write-Output "Packaged JavaFX app passed the grid, builder, telemetry, G1, Apply and JSON smoke checks."
+Write-Output "Packaged JavaFX app passed the grid, builder, theme switching, G1, Apply and JSON smoke checks."

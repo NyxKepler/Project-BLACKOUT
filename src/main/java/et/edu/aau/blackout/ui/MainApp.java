@@ -32,7 +32,9 @@ public final class MainApp extends Application {
             var json = new et.edu.aau.blackout.io.GridJson();
             if (!json.encode(controller.grid(), controller.display().basedOn()).contains("TL7"))
                 throw new AssertionError("JSON export");
-            dashboard.open("Live telemetry");
+            dashboard.open("Home");
+            dashboard.theme(false);
+            dashboard.theme(true);
             javafx.application.Platform.runLater(javafx.application.Platform::exit);
         }
         if (Boolean.getBoolean("blackout.smoke")) javafx.application.Platform.runLater(javafx.application.Platform::exit);

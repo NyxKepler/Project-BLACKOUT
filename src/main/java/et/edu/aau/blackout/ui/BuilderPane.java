@@ -28,15 +28,18 @@ final class BuilderPane extends BorderPane {
         this.w=w;draft=w.c.grid();
         map=new GridCanvas(draft,id->{});
         setPadding(new Insets(12));snap.setSelected(true);
-        var actions=row(txt("Grid Builder","title"),gap(),btn("Blank","blank",()->commit(new GridBuilder().build(),null)),
+        var actions=row(txt("Grid builder","heading"),gap(),btn("Blank","blank",()->commit(new GridBuilder().build(),null)),
             btn("Use live grid","useGrid",()->commit(w.c.grid(),null)),
-            btn("↶","undoDraft",()->move(past,future)),btn("↷","redoDraft",()->move(future,past)),
+            iconButton("undo","undoDraft","Undo edit",()->move(past,future)),
+            iconButton("redo","redoDraft","Redo edit",()->move(future,past)),
             btn("Open","openDraft",()->file(false)),btn("Validate","validate",()->guard(()->{Editor.validate(draft);status.setText("Topology valid.");})),
-            btn("Save","saveDraft",()->file(true)),style(btn("Run  ▶","runDraft",()->guard(()->{
+            btn("Save","saveDraft",()->file(true)),style(btn("Run","runDraft",()->guard(()->{
                 w.c.runDraft(draft);w.open("Grid");
             })),"primary"));
         setTop(new VBox(8,actions,row(status,gap(),snap,btn("−","outDraft",()->map.zoom(.85)),btn("+","inDraft",()->map.zoom(1.15)),btn("Fit","fitDraft",()->map.zoom(0))),new Separator()));
-        var palette=card(txt("COMPONENTS","caption"));
+        var palette=card(txt("Components","strong"));
+        palette.setPadding(new Insets(12));
+        palette.setSpacing(8);
         palette.setMinWidth(145);
         for(String s:List.of("Select","Source","Transformer","Hospital","Water pump","School","Industry","Housing","Line","Tie")){
             var b=new ToggleButton(s);b.setMaxWidth(Double.MAX_VALUE);b.setToggleGroup(tools);b.setId("tool"+s.replace(" ",""));
@@ -68,6 +71,7 @@ final class BuilderPane extends BorderPane {
         map.setOnMouseClicked(e->{if(e.getButton()==MouseButton.PRIMARY&&!dragged)guard(()->pick(map.hit(e.getX(),e.getY()),at(e.getX(),e.getY())));});
         properties.setPrefWidth(196);properties.setMinWidth(196);
         var left=scroll(palette);left.setPrefWidth(152);left.setMinWidth(150);
+        setMargin(map,new Insets(0,10,0,10));
         setLeft(left);setCenter(map);setRight(scroll(properties));show(null);
     }
     void refresh(){paint(draft,selected);}
@@ -117,7 +121,7 @@ final class BuilderPane extends BorderPane {
         return switch(n){case PowerSource s->s.capacityKw();case Transformer t->t.ratedCapacityKw();case ConsumerArea a->a.demandKw();};
     }
     private void show(String id){
-        selected=id;refresh();var ui=properties.getChildren();ui.clear();ui.add(txt("PROPERTIES","caption"));
+        selected=id;refresh();var ui=properties.getChildren();ui.clear();ui.add(txt("Properties","strong"));
         if(id==null){ui.add(txt("Select an asset","hint"));return;}
         var node=draft.nodes().get(id);var line=draft.lines().get(id);
         ui.add(txt(id,"heading"));var rating=new TextField(""+(node!=null?kw(node):line.capacityKw()));rating.setId("kw");

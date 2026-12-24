@@ -11,19 +11,33 @@ import javafx.scene.shape.StrokeLineCap;
 import javafx.scene.text.*;
 import java.util.*;
 import java.util.function.Consumer;
-import static et.edu.aau.blackout.ui.Theme.*;
+
 
 /** Resizable circuit drawing with node-first hit testing in display pixels. */
 final class GridCanvas extends Region {
     private final Canvas canvas = new Canvas();
     private PowerGrid grid;
-    private boolean dark;
+    private Theme colors = Theme.LIGHT;
+    private boolean overview;
+
+    static GridCanvas overview(PowerGrid grid, AnalysisResult result, boolean night) {
+        var view = new GridCanvas(grid, id -> {});
+        view.setId("schematic");
+        view.overview = true;
+        view.animate = false;
+        view.setMouseTransparent(true);
+        view.setPrefSize(620, 244);
+        view.setMaxHeight(244);
+        view.configure(grid, night, List.of());
+        view.show(result, null);
+        return view;
+    }
     private final Map<String, Double> heat = new HashMap<>();
     private final javafx.scene.control.Tooltip tip = new javafx.scene.control.Tooltip();
 
     void configure(PowerGrid topology, boolean night, List<et.edu.aau.blackout.simulation.ContingencyAnalyzer.Impact> impacts) {
         grid = topology;
-        dark = night;
+        colors = night ? Theme.DARK : Theme.LIGHT;
         heat.clear();
         long max = impacts.stream().mapToLong(i -> i.weightedKw()).max().orElse(0);
         if (max > 0) for (var i : impacts) heat.put(i.id(), (double) i.weightedKw() / max);
@@ -112,6 +126,8 @@ final class GridCanvas extends Region {
 
     Point2D point(String id) {
         var node = grid.node(id);
+        if (overview) return new Point2D(Math.round(24 + node.x() * (getWidth() - 48) / 1100),
+                Math.round(26 + (node.y() - 80) * (getHeight() - 67) / 420));
         return new Point2D(Math.clamp(node.x() * sx, Math.min(42,getWidth()*.045), getWidth()-Math.min(42,getWidth()*.045)),
                 Math.clamp((node.y() - 28) * sy + 8, 27, getHeight() - 60));
     }
@@ -121,12 +137,20 @@ final class GridCanvas extends Region {
         return new Point2D(Math.clamp(x/sx,60,1040),Math.clamp((y-8)/sy+28,80,500));
     }
 
+    private double nodeWidth(boolean area) {
+        return area ? Math.clamp(64 * sx, 35, 50) : Math.clamp(158 * sx, 95, 124);
+    }
+
+    private double nodeScale() {
+        return Math.clamp(getWidth() / 535, .5, 1);
+    }
+
     String hit(double x, double y) {
         var p = model(x,y);
         for(String id:grid.nodes().keySet()){
             var d=point(id).subtract(p);boolean small=grid.node(id) instanceof ConsumerArea;
-            double scale=getWidth()<580?Math.max(.43,getWidth()/610):1;
-            double w=small?Math.clamp(59*sx,31,49):Math.clamp(140*sx,84,121);
+            double scale=nodeScale();
+            double w=nodeWidth(small);
             if(Math.abs(d.getX())<=w*scale/2+1 && Math.abs(d.getY())<=(small?28:22)*scale)return id;
         }
         double best = 7;
@@ -155,9 +179,12 @@ final class GridCanvas extends Region {
     private void paint() {
         if (result == null || sx == 0 || sy == 0) return;
         var g = canvas.getGraphicsContext2D();
-        g.setFill(dark ? Color.web("#0b0f14") : Color.WHITE);
-        g.fillRect(0, 0, getWidth(), getHeight());
-        g.setFill(Color.web(dark ? "#202834" : "#E2EBF1"));
+        g.clearRect(0, 0, getWidth(), getHeight());
+        if (!overview) {
+            g.setFill(colors.field());
+            g.fillRect(0, 0, getWidth(), getHeight());
+        }
+        g.setFill(colors.dots());
         for (int x = 12; x < getWidth(); x += 22)
             for (int y = 12; y < getHeight(); y += 22) g.fillOval(x, y, 1.5, 1.5);
         g.save();
@@ -187,8 +214,9 @@ final class GridCanvas extends Region {
         }
         g.setGlobalAlpha(1);
         int index = 0;
-        for (var route : (preview==null?result:preview).plan()) {
-            g.setStroke(Color.web("#22bfea"));g.setLineDashes(8,6); g.setLineDashOffset(animate?-phase*25:0);
+        var recovery = preview == null ? result : preview;
+        if (!overview) for (var route : recovery.plan()) {
+            g.setStroke(colors.selection());g.setLineDashes(8,6); g.setLineDashOffset(animate?-phase*25:0);
             g.setLineWidth(4);
             for (String id : route.lineIds()) {
                 var edge = grid.line(id);
@@ -198,8 +226,8 @@ final class GridCanvas extends Region {
             }
             g.setLineDashes();g.setLineDashOffset(0);
             var p = point(route.consumerId());
-            if(preview!=null)badge(g,p.getX(),p.getY()+39,"was off",Color.web("#b45763"));
-            badge(g, p.getX(), p.getY() - 39, Integer.toString(++index), ROUTE);
+            if(preview!=null)badge(g,p.getX(),p.getY()+39,"was off",Color.web("#98484c"));
+            badge(g, p.getX(), p.getY() - 39, Integer.toString(++index), Color.web("#3e648c"));
         }
         for (var node : grid.nodes().values()){
             g.setGlobalAlpha(trace.isEmpty()||trace.contains(node.id())?1:.3);
@@ -217,15 +245,28 @@ final class GridCanvas extends Region {
         boolean inactive = state.failed().contains(line.from()) || state.failed().contains(line.to());
         boolean chosen = line.id().equals(selected);
         if (chosen) {
-            g.setStroke(INK);
+            g.setStroke(colors.selection());
             g.setLineWidth(7);
             curve(g,a,b);
         }
-        g.setStroke(failed ? FAILED : inactive ? Color.web("#C6CED7") :
-                open ? Color.web("#9DABBB") : result.allocation().flow().containsKey(line.id()) ? WIRE : OFF);
+        g.setStroke(failed || inactive ? colors.fault() : open ? colors.tie() :
+                result.allocation().flow().containsKey(line.id()) ? colors.wire() : colors.fault());
+        if (overview) {
+            if (!open || failed) {
+                g.setLineWidth(2);
+                double mid = Math.round((a.getY() + b.getY()) / 2);
+                g.beginPath();
+                g.moveTo(a.getX(), a.getY());
+                g.lineTo(a.getX(), mid);
+                g.lineTo(b.getX(), mid);
+                g.lineTo(b.getX(), b.getY());
+                g.stroke();
+            }
+            return;
+        }
         boolean overloaded = result.allocation().load(line.id()) > line.capacityKw();
-        if (overloaded) g.setStroke(OVER);
-        if(trace.contains(line.id()))g.setStroke(Color.web("#ff6862"));
+        if (overloaded) g.setStroke(colors.overload());
+        if(trace.contains(line.id()))g.setStroke(colors.fault());
         g.setLineWidth(overloaded ? 4 : open ? 1.5 : 2.4);
         if (open || failed) g.setLineDashes(failed ? 2 : 6, 6);
         curve(g,a,b);
@@ -236,13 +277,13 @@ final class GridCanvas extends Region {
                 boolean reverse=route.nodeIds().get(k).equals(line.from());
                 double t=phase*(.25+.045*result.allocation().load(line.id())/1000)%1;
                 var dot=along(a,b,reverse?1-t:t);
-                g.setFill(dark?Color.web("#68ffce"):Color.web("#009979"));
+                g.setFill(colors.supply());
                 g.fillOval(dot.getX()-2.6,dot.getY()-2.6,5.2,5.2);break;
             }
         }
         if (failed || chosen || overloaded) {
             var p = a.midpoint(b);
-            badge(g, p.getX(), p.getY(), failed ? "× " + line.id() : overloaded ? line.id() + " overload" : line.id(), INK);
+            badge(g, p.getX(), p.getY(), failed ? "× " + line.id() : overloaded ? line.id() + " overload" : line.id(), Color.web("#435971"));
         }
     }
 
@@ -267,31 +308,58 @@ final class GridCanvas extends Region {
         };
         int load = result.allocation().load(node.id());
         boolean over = rated > 0 && load > rated;
-        Color color = failed ? FAILED : over ? OVER : on ? ON : OFF;
+        Color color = failed || !on ? colors.fault() : over ? colors.overload() : colors.supply();
         boolean small=node instanceof ConsumerArea;
-        double w=small?Math.clamp(59*sx,31,49):Math.clamp(140*sx,84,121), h=small?55:43;
+        if (overview) {
+            drawSymbol(g, node, x, y, color);
+            return;
+        }
+        double w=nodeWidth(small), h=small?55:43;
         g.save();g.translate(x,y);
-        if(getWidth()<580){double z=Math.max(.43,getWidth()/610);g.scale(z,z);}
-        g.setFill(Color.rgb(0,0,0,.09));g.fillRoundRect(-w/2,-h/2+2,w,h,13,13);
-        g.setFill(Color.web(dark?"#171d26":"#ffffff"));g.fillRoundRect(-w/2,-h/2,w,h,13,13);
+        g.scale(nodeScale(),nodeScale());
+        g.setFill(colors.node());
+        g.fillRoundRect(-w/2,-h/2,w,h,12,12);
         g.setLineWidth(node.id().equals(selected)?2.4:1.2);
-        g.setStroke(Color.web(node.id().equals(selected)?"#438bff":failed||!on?"#d05960":over?"#c88a2e":dark?"#344252":"#cbd6df"));
+        g.setStroke(node.id().equals(selected) ? colors.selection() : failed || !on || over ? color : colors.border());
         g.strokeRoundRect(-w/2,-h/2,w,h,13,13);
         g.setFill(color);g.setStroke(color);
-        g.save();g.translate(small?0:-w/2+14,small?-13:0);g.scale(.64,.64);g.setLineWidth(2);
+        g.save();g.translate(small?0:-w/2+13,small?-13:0);g.scale(.64,.64);g.setLineWidth(2);
         icon(g,node);g.restore();
-        g.setFill(Color.web(dark?"#e6ebf2":"#0f172a"));g.setFont(Font.font("Segoe UI",FontWeight.BOLD,12));
+        g.setFill(colors.text());g.setFont(Font.font("Segoe UI",FontWeight.BOLD,12));
         if(node instanceof ConsumerArea a){
             g.fillText(node.id(),0,7,w-2);
-            g.setFill(!on||a.priority()==1?Color.web("#dc5361"):Color.web("#8291a5"));g.setFont(Font.font("Segoe UI",10));
+            g.setFill(!on ? colors.fault() : colors.muted());g.setFont(Font.font("Segoe UI", a.priority()==1?FontWeight.BOLD:FontWeight.NORMAL,11));
             g.fillText(!on?"OFF":"P"+a.priority(),0,21);
         }else{
-            g.fillText(node.id(),-w*.10,-1,w*.27);
-            g.setFont(Font.font("Consolas",FontWeight.BOLD,11));g.setFill(color);
-            g.fillText(failed?"FAILED":Units.formatMw(load),w*.245,-1,w*.43);
-            g.setFill(Color.web(dark?"#303e4f":"#e0e7ef"));g.fillRoundRect(-w/2+26,8,w-37,4,4,4);
-            g.setFill(color); g.fillRoundRect(-w/2+26,8,(w-37)*Math.min(1,(double)load/rated),4,4,4);
+            g.fillText(node.id(),-w/2+32,-1,19);
+            g.setFont(Font.font("Consolas",FontWeight.BOLD,12));g.setFill(color);
+            g.fillText(failed?"FAILED":Units.formatMw(load),18,-1,w-48);
+            g.setFill(colors.border());g.fillRoundRect(-w/2+24,8,w-34,4,4,4);
+            g.setFill(color); g.fillRoundRect(-w/2+24,8,(w-34)*Math.min(1,(double)load/rated),4,4,4);
         }
+        g.restore();
+    }
+
+    private void drawSymbol(GraphicsContext g, GridNode node, double x, double y, Color color) {
+        boolean area = node instanceof ConsumerArea;
+        double w = area ? Math.min(32, getWidth()/15) : 74;
+        double h = area ? 30 : 36;
+        g.save();
+        g.translate(x, y);
+        g.setFill(colors.node());
+        g.setStroke(color.equals(colors.supply()) ? colors.border() : color);
+        g.setLineWidth(1);
+        g.fillRoundRect(-w/2, -h/2, w, h, 12, 12);
+        g.strokeRoundRect(-w/2, -h/2, w, h, 12, 12);
+        g.setFill(area ? colors.muted() : colors.text());
+        g.setFont(Font.font("Segoe UI", area ? FontWeight.NORMAL : FontWeight.BOLD, area ? 13 : 14));
+        g.fillText(node.id(), area ? 0 : 12, area ? 32 : 5, area ? w : 40);
+        if (!area) g.translate(-16, 0);
+        g.scale(.76, .76);
+        g.setFill(color);
+        g.setStroke(color);
+        g.setLineWidth(2);
+        icon(g, node);
         g.restore();
     }
 

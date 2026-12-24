@@ -8,7 +8,7 @@ A JavaFX project for a first-year object-oriented programming course. The sample
 2. Click **Recover**. The planner considers the hospital first, then the water pump and the residential areas. It checks capacity before accepting each connection.
 3. Click **Preview after**. T3 reaches its 10.5 MW limit. R4 still needs 1.2 MW and only 1.0 MW was available when it was considered.
 4. Click **Apply plan** to restore 5.5 MW. Eleven areas now have power. Use **Ctrl+Z** to undo.
-5. Open **Live telemetry** on the left to see resilience and unserved demand for the last 50 grid changes.
+5. Return to **Home** to see the updated grid. The sun or moon button switches between dark and light mode across Home, Grid and Builder.
 
 ## Controls
 

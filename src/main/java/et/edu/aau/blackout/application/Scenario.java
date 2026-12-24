@@ -23,5 +23,6 @@ public enum Scenario {
         this.failed = Set.of(failed);
     }
     public GridState state(PowerGrid grid) { return new GridState(failed, grid.initial().open(), scale); }
+    public String label() { return label; }
     @Override public String toString() { return name() + "   " + label; }
 }

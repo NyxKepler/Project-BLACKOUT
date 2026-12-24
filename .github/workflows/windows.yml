@@ -1,7 +1,7 @@
 name: Windows build
 on:
   push:
-    branches: ['feature/blackout-oop', 'main']
+    branches: ['feature/blackout-oop', 'blackout-v2.0', 'main']
   workflow_dispatch:
 permissions:
   contents: read
