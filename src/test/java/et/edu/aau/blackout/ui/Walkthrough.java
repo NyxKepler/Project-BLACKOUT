@@ -161,6 +161,17 @@ public final class Walkthrough extends Application {
                 builder.pick("T5",null);
                 capture(scene,"-builder");((Button)scene.lookup("#runDraft")).fire();
                 check(c.grid().nodes().size()==19);
+                c.load(Scenario.G1);c.recover();c.apply();dashboard.open("Reports");
+                var reports=dashboard.reports;capture(scene,"-reports");
+                var bytes=reports.capture();check(bytes.length>10000);
+                var impacts=new et.edu.aau.blackout.simulation.ContingencyAnalyzer().scan(c.grid(),c.display().basedOn());
+                for(String ext:List.of("html","csv")){
+                    var report=Reports.render(ext,bytes,c.report(),c.events(),c.display(),impacts);
+                    check(report.contains("S1-T1")&&report.contains("20300")==ext.equals("csv"));
+                    if(System.getProperty("blackout.capture")!=null)Files.writeString(Path.of(System.getProperty("blackout.capture")+"."+ext),report);
+                }
+                reports.go(0);check(c.display().kpis().powered()==12);
+                reports.go(c.frames().size()-1);check(c.display().kpis().suppliedKw()==20300);
                 System.out.println("PASS: compare, apply, undo/redo, scale, advice, heat, dark, inspector, log");
                 System.out.println("PASS: line hit, F, R, scenario load, Space, plan, export, restore, reset, overloads");
             } catch (Throwable ex) {

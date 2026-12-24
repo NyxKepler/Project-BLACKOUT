@@ -29,6 +29,19 @@ public final class AppController {
     private final ReadOnlyObjectWrapper<AppState> state = new ReadOnlyObjectWrapper<>();
     private long run;
 
+    private final List<et.edu.aau.blackout.io.Replay.Frame> timeline=new ArrayList<>();
+    private boolean replaying;
+    public List<et.edu.aau.blackout.io.Replay.Frame> frames(){return List.copyOf(timeline);}
+    private void remember(String label,AnalysisResult r){
+        if(!replaying)timeline.add(new et.edu.aau.blackout.io.Replay.Frame(label,grid,r.basedOn(),r.recoveryRequested()));
+    }
+    public void replay(et.edu.aau.blackout.io.Replay.Frame frame){
+        replaying=true;
+        try{
+            transition(frame.grid(),frame.state(),Scenario.G0,null,frame.label(),true);
+            if(frame.preview())recover();
+        }finally{replaying=false;}
+    }
     public AppController() { load(Scenario.G0); }
     public PowerGrid grid() { return grid; }
     public AppState current() { return state.get(); }
@@ -75,6 +88,7 @@ public final class AppController {
         before = null;
         after = simulator.project(grid, r);
         previous = false;
+        remember("Recovery preview",r);
         record(message);
         state.set(new AppState(s.preset(), s.selected(), r, message));
     }
@@ -100,6 +114,7 @@ public final class AppController {
         previous = false;
         before = prior;
         after = null;
+        remember(event,result);
         record(event);
         state.set(new AppState(preset, id, result, summary(event, result)));
     }

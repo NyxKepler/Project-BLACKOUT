@@ -22,9 +22,11 @@ final class Workspace extends BorderPane {
     final Map<String,Stage> windows=new LinkedHashMap<>();
     boolean night;
     BuilderPane builder;
+    Reports reports;
     Workspace(AppController controller,Stage owner){
         this.c=controller; this.owner=owner;
         grid=new Dashboard(c,owner);
+        reports=new Reports(this);
         var bar=(HBox)grid.getTop(); grid.setTop(null);
         var items=bar.getChildren();
         items.remove(0,2);
@@ -44,10 +46,12 @@ final class Workspace extends BorderPane {
         var theme=(Button)items.stream().filter(n->"theme".equals(n.getId())).findFirst().orElseThrow();
         theme.setText("◐");theme.setTooltip(new Tooltip("Toggle color theme"));
         theme.setOnAction(e->theme(!night));
+        var export=(Button)items.stream().filter(n->"export".equals(n.getId())).findFirst().orElseThrow();
+        export.setOnAction(e->open("Reports"));
         setTop(bar);
         style(rail,"rail");rail.setPadding(new Insets(12,6,10,6));
         rail.setAlignment(Pos.TOP_CENTER);setLeft(rail);
-        link("Home","⌂");link("Grid","⊞");link("Builder","✎");link("Compare","▥");link("Training","⚑");
+        link("Home","⌂");link("Grid","⊞");link("Builder","✎");link("Compare","▥");link("Training","⚑");link("Reports","▤");
         grid.comparePage.setOnAction(e->open("Compare"));
         rail.getChildren().addAll(spring(),btn("⚙","preferences",this::settings),style(btn("AK","profile",this::profile),"avatar"));
         c.property().addListener((o,a,b)->{
@@ -74,6 +78,7 @@ final class Workspace extends BorderPane {
         setCenter(switch(name){
             case "Grid" -> grid;
             case "Builder" -> {if(builder==null)builder=new BuilderPane(this);builder.refresh();yield builder;}
+            case "Reports" -> {reports.load(c.frames());yield reports;}
             case "Training" -> training();
             case "Compare" -> scroll(new Comparison(this,false));
             default -> home();

@@ -43,8 +43,10 @@ public final class GridJson {
 
     public Snapshot read(Path path) throws IOException {
         require(Files.size(path) <= 2_000_000, "Grid file exceeds 2 MB.");
+        return decode(Files.readString(path));
+    }
+    public Snapshot decode(String source){
         try {
-            String source = Files.readString(path);
             var tree = JSON.fromJson(source, JsonObject.class);
             for (var l : tree.getAsJsonArray("lines")) {
                 require(l.getAsJsonObject().has("initiallyClosed") &&
