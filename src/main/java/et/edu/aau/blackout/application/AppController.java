@@ -90,6 +90,7 @@ public final class AppController {
     private void transition(PowerGrid g, GridState next, Scenario preset, String id, String event,
                             boolean save, AnalysisResult prior) {
         var result = simulator.analyze(g, next, run + 1);
+        if(!manual)mission=null;
         if (save && current() != null && (grid != g || !current().result().basedOn().equals(next)))
             history.save(snapshot());
         run++;
@@ -172,13 +173,48 @@ public final class AppController {
                 s.preset() + (s.preset().state(grid).equals(s.result().basedOn()) ? "" : " (modified)");
     }
 
+    private Mission mission;
+    private AnalysisResult start;
+    private Strategies.Outcome opponent;
+    private int moves;
+    private boolean manual;
+    private final Set<Mission> completed=EnumSet.noneOf(Mission.class);
+    public Set<Mission> completed(){return Set.copyOf(completed);}
+    public Mission mission(){return mission;}
+    public void begin(Mission goal){
+        load(Scenario.G1);scale(goal.scale);mission=goal;moves=0;
+        start=current().result();opponent=new Strategies().priority(grid,start);
+        message(goal.goal());
+    }
+    public String challenge(){
+        if(mission==null)return "";
+        var player=Strategies.measure("Manual",grid,start,current().result());
+        return mission.title+"  ·  "+mission.goal()+"   |   "+moves+"/"+mission.budget+" closures   |   You "+player.score()+"  /  Algorithm "+opponent.score();
+    }
+    public boolean submit(){
+        if(mission==null)return false;
+        var result=Strategies.measure("Manual",grid,start,current().result());
+        boolean pass=mission.passed(result,opponent,moves);
+        if(pass)completed.add(mission);
+        message((pass?"Passed! ":"Try again. ")+challenge());
+        return pass;
+    }
+    public boolean implement(Strategies.Outcome choice){
+        if(choice.base()!=current().result()||choice.result().kpis().overloads()>0)return false;
+        transition(grid,choice.result().basedOn(),current().preset(),null,choice.name()+" "+choice.ties(),true,current().result());
+        return true;
+    }
     public void switchTie(String id) {
         if(comparing() || !grid.lines().containsKey(id) || grid.line(id).initiallyClosed())return;
         var s=current().result().basedOn();
         if(s.failed().contains(id)){message("Restore the failed tie first.");return;}
         boolean close=s.open().contains(id);
-        transition(grid,close?s.withClosed(id):s.withOpen(id),current().preset(),id,
-                (close?"Manual close ":"Manual open ")+id,true);
+        if(mission!=null&&close)moves++;
+        manual=true;
+        try {
+            transition(grid,close?s.withClosed(id):s.withOpen(id),current().preset(),id,
+                    (close?"Manual close ":"Manual open ")+id,true);
+        } finally {manual=false;}
     }
 
     public void step(Dynamics clock){

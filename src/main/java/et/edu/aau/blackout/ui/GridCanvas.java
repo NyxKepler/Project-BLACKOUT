@@ -94,7 +94,7 @@ final class GridCanvas extends Region {
 
     private Point2D point(String id) {
         var node = grid.node(id);
-        return new Point2D(Math.clamp(node.x() * sx, 42, getWidth() - 42),
+        return new Point2D(Math.clamp(node.x() * sx, Math.min(42,getWidth()*.045), getWidth()-Math.min(42,getWidth()*.045)),
                 Math.clamp((node.y() - 28) * sy + 8, 27, getHeight() - 60));
     }
 
@@ -241,6 +241,7 @@ final class GridCanvas extends Region {
         boolean small=node instanceof ConsumerArea;
         double w=small?Math.clamp(59*sx,31,49):Math.clamp(140*sx,84,121), h=small?55:43;
         g.save();g.translate(x,y);
+        if(getWidth()<580){double z=Math.max(.43,getWidth()/610);g.scale(z,z);}
         g.setFill(Color.rgb(0,0,0,.09));g.fillRoundRect(-w/2,-h/2+2,w,h,13,13);
         g.setFill(Color.web(dark?"#171d26":"#ffffff"));g.fillRoundRect(-w/2,-h/2,w,h,13,13);
         g.setLineWidth(node.id().equals(selected)?2.4:1.2);

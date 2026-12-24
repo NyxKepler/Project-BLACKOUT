@@ -46,7 +46,8 @@ final class Workspace extends BorderPane {
         setTop(bar);
         style(rail,"rail");rail.setPadding(new Insets(12,6,10,6));
         rail.setAlignment(Pos.TOP_CENTER);setLeft(rail);
-        link("Home","⌂");link("Grid","⊞");
+        link("Home","⌂");link("Grid","⊞");link("Compare","▥");link("Training","⚑");
+        grid.comparePage.setOnAction(e->open("Compare"));
         rail.getChildren().addAll(spring(),btn("⚙","preferences",this::settings),style(btn("AK","profile",this::profile),"avatar"));
         c.property().addListener((o,a,b)->{
             if(page.getText().equals("Home") && a.result()!=b.result()) open("Home");
@@ -70,9 +71,27 @@ final class Workspace extends BorderPane {
         page.setText(name);
         setCenter(switch(name){
             case "Grid" -> grid;
+            case "Training" -> training();
+            case "Compare" -> scroll(new Comparison(this,false));
             default -> home();
         });
         grid.active=getCenter()==grid;
+    }
+    private Node training(){
+        var library=new TilePane(14,14);library.setPrefColumns(3);library.setAlignment(Pos.TOP_CENTER);
+        library.prefTileWidthProperty().bind(widthProperty().subtract(160).divide(3));
+        for(var m:Mission.values()){
+            var start=btn(c.completed().contains(m)?"✓  Passed   ·   Retry":"Start challenge   →","mission"+m.ordinal(),()->{
+                grid.stopClock();grid.cascade.setSelected(false);open("Grid");c.begin(m);
+            });
+            var desc=txt(m.goal(),"hint");desc.setWrapText(true);desc.setMinHeight(36);
+            var item=card(art(m.ordinal()+2,191),txt(m.title,"heading"),desc,wide(start));
+            item.setAlignment(Pos.TOP_CENTER);item.setMaxWidth(Double.MAX_VALUE);
+            library.getChildren().add(item);
+        }
+        var v=new VBox(14,row(txt("Training Lab","title"),gap(),txt(c.completed().size()+" / 6 completed","heading")),
+                txt("Click dashed ties to open or close them. Overloads score zero. Changing the scenario or applying an automatic plan exits the mission.","hint"),library);
+        v.setPadding(new Insets(20));return scroll(v);
     }
     private Node home(){
         var k=c.current().result().kpis();
@@ -83,7 +102,7 @@ final class Workspace extends BorderPane {
         hero.setPadding(new Insets(6,30,6,30));style(hero,"panel");
         var quick=row(wide(btn("＋   New simulation","new",()->{grid.load(Scenario.G0);open("Grid");})),
                 wide(btn("▱   Open project","open",()->{grid.json(false);open("Grid");})),
-                wide(btn("↓   Save project","save",()->grid.json(true))));
+                wide(btn("⚑   Training    "+c.completed().size()+" / 6","training",()->open("Training"))));
         quick.getChildren().forEach(n->n.setStyle("-fx-padding: 13; -fx-font-size: 14px;"));
         var samples=card(txt("Sample scenarios","heading"));
         for(var s:List.of(Scenario.G0,Scenario.G1,Scenario.G5)){

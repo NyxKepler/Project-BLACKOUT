@@ -134,6 +134,18 @@ public final class Walkthrough extends Application {
                 ((Slider)scene.lookup("#hour")).setValue(19);
                 check(c.display().basedOn().demandScale()==1.36);
                 ((CheckBox)scene.lookup("#cascade")).fire();
+                dashboard.open("Training");capture(scene,"-training");
+                ((Button)scene.lookup("#mission0")).fire();check(c.mission()==Mission.FIRST);
+                c.switchTie("TL1");((Button)scene.lookup("#submit")).fire();check(c.completed().contains(Mission.FIRST));
+                c.load(Scenario.G1);c.scale(1.2);dashboard.open("Compare");
+                var released=new java.util.concurrent.atomic.AtomicBoolean();
+                var waitForPlan=new javafx.animation.Timeline(new javafx.animation.KeyFrame(javafx.util.Duration.millis(80),ev->{
+                    if(scene.lookup("#choice1")!=null&&!released.getAndSet(true))Platform.exitNestedEventLoop(stage,true);
+                }));
+                waitForPlan.setCycleCount(150);waitForPlan.setOnFinished(ev->Platform.exitNestedEventLoop(stage,false));
+                waitForPlan.play();check(Boolean.TRUE.equals(Platform.enterNestedEventLoop(stage)));waitForPlan.stop();
+                capture(scene,"-compare");
+                ((Button)scene.lookup("#choice1")).fire();check(c.display().affected().contains("H1"));
                 System.out.println("PASS: compare, apply, undo/redo, scale, advice, heat, dark, inspector, log");
                 System.out.println("PASS: line hit, F, R, scenario load, Space, plan, export, restore, reset, overloads");
             } catch (Throwable ex) {

@@ -37,6 +37,9 @@ final class Dashboard extends BorderPane {
     private final ProgressBar gauge = new ProgressBar();
     private final Label multiplier = label("", "caption"), score = label("", "strong");
     private final CheckBox heat = new CheckBox("Heat");
+    final Button comparePage=new Button("Compare");
+    final Label goal=label("","detail");
+    final HBox mission=Kit.row(Kit.grow(goal));
     final CheckBox cascade=new CheckBox("Cascade trip  (3 s)");
     final CheckBox motion=new CheckBox("Animate supply");
     final et.edu.aau.blackout.simulation.Dynamics clock=new et.edu.aau.blackout.simulation.Dynamics();
@@ -96,13 +99,17 @@ final class Dashboard extends BorderPane {
         heat.setId("heat");
         heat.setOnAction(e -> render());
         setTop(header());
+        goal.setWrapText(true);
+        mission.getChildren().addAll(Kit.gap(),Kit.btn("Retry","retry",()->controller.begin(controller.mission())),
+                Kit.btn("Submit","submit",controller::submit));
+        mission.managedProperty().bind(mission.visibleProperty());mission.getStyleClass().add("strip");
         var diagram = new VBox(0, diagramTitle(), canvas, legend());
         diagram.getStyleClass().add("card");
         VBox.setVgrow(canvas, Priority.ALWAYS);
         HBox.setHgrow(diagram, Priority.ALWAYS);
         var middle = new HBox(1, controls(), diagram, inspector());
         VBox.setVgrow(middle, Priority.ALWAYS);
-        var content = new VBox(6, metrics(),alarm, middle,timeline(),results);
+        var content = new VBox(6, metrics(),mission,alarm, middle,timeline(),results);
         content.setPadding(new Insets(9, 9, 4, 9));
         results.prefHeightProperty().bind(heightProperty().multiply(.214));
         setCenter(content);
@@ -230,7 +237,7 @@ final class Dashboard extends BorderPane {
         scanRow.setAlignment(Pos.CENTER_LEFT);
         var controls = new VBox(7,label("FAULT INJECTION","caption"),elements,buttons,new Separator(),
                 label("RECOVERY ENGINE","caption"),new HBox(5,recover,apply),compare,new Separator(),
-                multiplier,demand,scanRow);
+                multiplier,demand,scanRow,Kit.wide(comparePage));
         controls.setPrefWidth(184);controls.setMinWidth(184);controls.setMaxWidth(184);
         controls.getStyleClass().addAll("card","controls");
         return controls;
@@ -271,6 +278,7 @@ final class Dashboard extends BorderPane {
         var state = controller.current();
         var r = controller.display();
         var k = r.kpis();
+        mission.setVisible(controller.mission()!=null);goal.setText(controller.challenge());
         if(lastGrid!=controller.grid()){stopClock();lastGrid=controller.grid();}
         clock.reconcile(state.result());
         if(clock.remaining().isEmpty())timer.setText("");
@@ -280,6 +288,7 @@ final class Dashboard extends BorderPane {
         alarm.setOnAction(e->{if(!critical.isEmpty())controller.select(critical.getFirst());});
         canvas.preview(controller.comparing()&&r==controller.projection()&&!r.recoveryRequested()?state.result():null);
         syncing = true;
+        presets.setValue(state.preset());
         if (drawn != controller.grid()) {
             drawn = controller.grid();
             elements.getItems().setAll(drawn.nodes().keySet());
