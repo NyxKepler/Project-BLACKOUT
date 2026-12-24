@@ -146,6 +146,21 @@ public final class Walkthrough extends Application {
                 waitForPlan.play();check(Boolean.TRUE.equals(Platform.enterNestedEventLoop(stage)));waitForPlan.stop();
                 capture(scene,"-compare");
                 ((Button)scene.lookup("#choice1")).fire();check(c.display().affected().contains("H1"));
+                dashboard.theme(false);dashboard.open("Builder");var builder=dashboard.builder;
+                dashboard.applyCss();dashboard.layout();
+                builder.add("Transformer",new javafx.geometry.Point2D(540,155));
+                check(builder.draft.nodes().size()==19&&c.grid().nodes().size()==18);
+                ((ToggleButton)scene.lookup("#toolTie")).fire();
+                builder.pick("S1",null);builder.pick("T5",null);
+                check(builder.draft.lines().size()==24);
+                ((Button)scene.lookup("#undoDraft")).fire();check(builder.draft.lines().size()==23);
+                ((Button)scene.lookup("#redoDraft")).fire();
+                ((ToggleButton)scene.lookup("#toolSelect")).fire();builder.pick("T5",null);
+                ((Button)scene.lookup("#removeAsset")).fire();check(builder.draft.lines().size()==23);
+                ((Button)scene.lookup("#undoDraft")).fire();check(builder.draft.lines().size()==24);
+                builder.pick("T5",null);
+                capture(scene,"-builder");((Button)scene.lookup("#runDraft")).fire();
+                check(c.grid().nodes().size()==19);
                 System.out.println("PASS: compare, apply, undo/redo, scale, advice, heat, dark, inspector, log");
                 System.out.println("PASS: line hit, F, R, scenario load, Space, plan, export, restore, reset, overloads");
             } catch (Throwable ex) {

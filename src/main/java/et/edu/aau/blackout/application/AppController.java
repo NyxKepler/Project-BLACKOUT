@@ -236,6 +236,11 @@ public final class AppController {
                 "Demand ×" + value, true);
     }
 
+    public void runDraft(PowerGrid draft){
+        Editor.validate(draft);
+        transition(draft,draft.initial(),Scenario.G0,null,"Run edited topology",true);
+    }
+
     public boolean openGrid(Path path) {
         try {
             var imported = new et.edu.aau.blackout.io.GridJson().read(path);

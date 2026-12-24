@@ -92,10 +92,14 @@ final class GridCanvas extends Region {
         paint();
     }
 
-    private Point2D point(String id) {
+    Point2D point(String id) {
         var node = grid.node(id);
         return new Point2D(Math.clamp(node.x() * sx, Math.min(42,getWidth()*.045), getWidth()-Math.min(42,getWidth()*.045)),
                 Math.clamp((node.y() - 28) * sy + 8, 27, getHeight() - 60));
+    }
+
+        Point2D coordinates(double x,double y){
+        return new Point2D(Math.clamp(x/sx,60,1040),Math.clamp((y-8)/sy+28,80,500));
     }
 
     String hit(double x, double y) {

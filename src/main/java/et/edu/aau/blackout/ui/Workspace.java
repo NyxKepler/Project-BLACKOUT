@@ -21,6 +21,7 @@ final class Workspace extends BorderPane {
     final TextField search=new TextField();
     final Map<String,Stage> windows=new LinkedHashMap<>();
     boolean night;
+    BuilderPane builder;
     Workspace(AppController controller,Stage owner){
         this.c=controller; this.owner=owner;
         grid=new Dashboard(c,owner);
@@ -46,7 +47,7 @@ final class Workspace extends BorderPane {
         setTop(bar);
         style(rail,"rail");rail.setPadding(new Insets(12,6,10,6));
         rail.setAlignment(Pos.TOP_CENTER);setLeft(rail);
-        link("Home","⌂");link("Grid","⊞");link("Compare","▥");link("Training","⚑");
+        link("Home","⌂");link("Grid","⊞");link("Builder","✎");link("Compare","▥");link("Training","⚑");
         grid.comparePage.setOnAction(e->open("Compare"));
         rail.getChildren().addAll(spring(),btn("⚙","preferences",this::settings),style(btn("AK","profile",this::profile),"avatar"));
         c.property().addListener((o,a,b)->{
@@ -64,6 +65,7 @@ final class Workspace extends BorderPane {
         for(var w:windows.values()){
             var root=w.getScene().getRoot(); root.getStyleClass().remove("night");if(night)root.getStyleClass().add("night");
         }
+        if(builder!=null)builder.refresh();
         if(page.getText().equals("Home"))open("Home");
     }
     void open(String name){
@@ -71,6 +73,7 @@ final class Workspace extends BorderPane {
         page.setText(name);
         setCenter(switch(name){
             case "Grid" -> grid;
+            case "Builder" -> {if(builder==null)builder=new BuilderPane(this);builder.refresh();yield builder;}
             case "Training" -> training();
             case "Compare" -> scroll(new Comparison(this,false));
             default -> home();
@@ -100,7 +103,7 @@ final class Workspace extends BorderPane {
                 txt(c.grid().nodes().size()+" nodes      "+c.grid().lines().size()+" lines      "+Units.formatMw(k.suppliedKw())+" supplied","heading"),
                 style(btn("Continue simulation    →","continue",()->open("Grid")),"primary")),gap(),art(night?1:0,390));
         hero.setPadding(new Insets(6,30,6,30));style(hero,"panel");
-        var quick=row(wide(btn("＋   New simulation","new",()->{grid.load(Scenario.G0);open("Grid");})),
+        var quick=row(wide(btn("＋   Grid Builder","new",()->open("Builder"))),
                 wide(btn("▱   Open project","open",()->{grid.json(false);open("Grid");})),
                 wide(btn("⚑   Training    "+c.completed().size()+" / 6","training",()->open("Training"))));
         quick.getChildren().forEach(n->n.setStyle("-fx-padding: 13; -fx-font-size: 14px;"));
