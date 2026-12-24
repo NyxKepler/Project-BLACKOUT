@@ -11,12 +11,12 @@ public final class MainApp extends Application {
     @Override public void start(Stage stage) {
         var bounds = Screen.getPrimary().getVisualBounds();
         var controller = new AppController();
-        var dashboard = new Dashboard(controller, stage);
+        var dashboard = new Workspace(controller, stage);
         var scene = new Scene(dashboard, Math.min(1400, bounds.getWidth() - 24),
                 Math.min(940, bounds.getHeight() - 54));
         scene.getStylesheets().add(Objects.requireNonNull(getClass().getResource("/blackout.css")).toExternalForm());
         dashboard.shortcuts(scene);
-        stage.setTitle("BLACKOUT  /  Grid simulator");
+        stage.setTitle("BLACKOUT 2.0  /  Grid simulator");
         stage.setMinWidth(Math.min(1040, bounds.getWidth()));
         stage.setMinHeight(Math.min(710, bounds.getHeight()));
         stage.setScene(scene);

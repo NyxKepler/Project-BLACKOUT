@@ -28,7 +28,9 @@ final class Dashboard extends BorderPane {
     private final Label status = label("", "status"), selection = label("", "detail");
     private final Label[] values = new Label[5];
     private final Label scenario = label("", "caption");
+    boolean active=true;
     private boolean syncing, dark;
+    void setNight(boolean night){dark=night;render();}
     private PowerGrid drawn;
     private final Button apply, compare, undo, redo, scan;
     private final Slider demand = new Slider(80, 150, 100);
@@ -47,8 +49,8 @@ final class Dashboard extends BorderPane {
         restore = button("Restore", "restore", () -> change(false));
         apply = button("Apply plan", "apply", () -> { if (controller.apply()) results.show(1); });
         compare = button("Preview after", "compare", () -> { controller.compare(); results.show(1); });
-        undo = button("Undo", "undo", controller::undo);
-        redo = button("Redo", "redo", controller::redo);
+        undo = button("↶", "undo", controller::undo);
+        redo = button("↷", "redo", controller::redo);
         scan = button("N−1 scan", "scan", this::scan);
         heat.setId("heat");
         heat.setOnAction(e -> render());
@@ -57,10 +59,10 @@ final class Dashboard extends BorderPane {
         diagram.getStyleClass().add("card");
         VBox.setVgrow(canvas, Priority.ALWAYS);
         HBox.setHgrow(diagram, Priority.ALWAYS);
-        var middle = new HBox(12, controls(), diagram);
+        var middle = new HBox(1, controls(), diagram, inspector());
         VBox.setVgrow(middle, Priority.ALWAYS);
-        var content = new VBox(10, metrics(), middle, results);
-        content.setPadding(new Insets(12, 16, 8, 16));
+        var content = new VBox(6, metrics(), middle, results);
+        content.setPadding(new Insets(9, 9, 4, 9));
         results.prefHeightProperty().bind(heightProperty().multiply(.214));
         setCenter(content);
         var limits = label(ReportService.LIMITS, "limits");
@@ -99,7 +101,7 @@ final class Dashboard extends BorderPane {
         presets.getItems().setAll(Scenario.values());
         presets.setValue(Scenario.G0);
         presets.setId("presets");
-        presets.setPrefWidth(200);
+        presets.setPrefWidth(162);
         var open = new MenuItem("Open grid…");
         var save = new MenuItem("Save grid…");
         open.setOnAction(e -> json(false));
@@ -115,7 +117,7 @@ final class Dashboard extends BorderPane {
             if (dark) getStyleClass().add("night");
             render();
         });
-        var h = new HBox(7, bolt, label("BLACKOUT", "brand"), space(), files, presets,
+        var h = new HBox(5, bolt, label("BLACKOUT", "brand"), space(), files, presets,
                 button("Load", "load", () -> load(presets.getValue())), undo, redo, theme,
                 button("Reset", "reset", this::reset), button("Help", "help", this::help),
                 button("Export report", "export", this::export));
@@ -185,14 +187,22 @@ final class Dashboard extends BorderPane {
         });
         var scanRow = new HBox(12, scan, heat);
         scanRow.setAlignment(Pos.CENTER_LEFT);
-        var controls = new VBox(6, label("Grid controls", "heading"), elements, selection,
-                buttons, new HBox(6, recover, apply), compare, multiplier, demand, scanRow, note);
-        controls.setMinHeight(Region.USE_PREF_SIZE);
-        controls.setPrefWidth(242);
-        controls.setMinWidth(228);
-        controls.setMaxWidth(242);
-        controls.getStyleClass().addAll("card", "controls");
+        var controls = new VBox(7,label("FAULT INJECTION","caption"),elements,buttons,new Separator(),
+                label("RECOVERY ENGINE","caption"),new HBox(5,recover,apply),compare,new Separator(),
+                multiplier,demand,scanRow);
+        controls.setPrefWidth(184);controls.setMinWidth(184);controls.setMaxWidth(184);
+        controls.getStyleClass().addAll("card","controls");
         return controls;
+    }
+
+    private final Label info=label("Node inspector","heading"), rating=label("","detail");
+    private final ProgressBar usage=new ProgressBar();
+    private VBox inspector(){
+        selection.setMinHeight(36);selection.setMaxWidth(156);rating.setWrapText(true);
+        var b=Kit.card(label("NODE INSPECTOR","caption"),info,usage,selection,rating,
+            Kit.btn("Inject fault","inject",()->change(true)),Kit.btn("Restore element","heal",()->change(false)));
+        b.setPadding(new Insets(13)); b.setMinWidth(178);b.setPrefWidth(178);b.setMaxWidth(178);
+        return b;
     }
 
     private HBox diagramTitle() {
@@ -265,13 +275,25 @@ final class Dashboard extends BorderPane {
             selection.setText(line.from() + " – " + line.to() + "   " + position + (state.canRestore() ? " × Failed" : "")
                     + "\n" + String.format(Locale.ROOT, "%.2f km   ·   ", line.lengthKm()) + formatMw(line.capacityKw()));
         }
+        info.setText(id==null?"Select an asset":id);
+        usage.setVisible(id!=null);
+        int cap=id==null?0:drawn.lines().containsKey(id)?drawn.line(id).capacityKw():
+                switch(drawn.node(id)){
+                    case PowerSource s->s.capacityKw();
+                    case Transformer t->t.ratedCapacityKw();
+                    case ConsumerArea a->r.basedOn().scaled(a.demandKw());
+                };
+        int load=id==null?0:r.allocation().load(id);
+        if(id!=null && drawn.nodes().get(id) instanceof ConsumerArea && r.energized().contains(id))load=cap;
+        usage.setProgress(cap>0?Math.min(1,(double)load/cap):0);
+        rating.setText(id==null?"":formatMw(load)+" / "+formatMw(cap)+"\n"+r.feederOf().getOrDefault(id,""));
         canvas.configure(drawn, dark, heat.isSelected() ? controller.impacts() : List.of());
         canvas.show(r, id);
         results.render();
         status.setText(state.message());
     }
 
-    private void json(boolean save) {
+    void json(boolean save) {
         var chooser = new FileChooser();
         chooser.setTitle(save ? "Save grid" : "Open grid");
         chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("Grid JSON", "*.json"));
@@ -327,7 +349,7 @@ final class Dashboard extends BorderPane {
         results.show(3);
     }
 
-    private void load(Scenario s) {
+    void load(Scenario s) {
         controller.load(s);
         presets.setValue(s);
         var r = controller.current().result();
@@ -371,6 +393,7 @@ final class Dashboard extends BorderPane {
 
     void shortcuts(Scene scene) {
         scene.addEventFilter(KeyEvent.KEY_PRESSED, event -> {
+            if(!active || scene.getFocusOwner() instanceof TextInputControl)return;
             if (presets.isShowing() || elements.isShowing()) return;
             if (event.isControlDown() && event.getCode() == KeyCode.E) export();
             else if (event.isControlDown() && event.getCode() == KeyCode.Z) controller.undo();

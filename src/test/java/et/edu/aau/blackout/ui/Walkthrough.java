@@ -41,7 +41,7 @@ public final class Walkthrough extends Application {
     @SuppressWarnings("unchecked")
     @Override public void start(Stage stage) {
         var c = new AppController();
-        var dashboard = new Dashboard(c, stage);
+        var dashboard = new Workspace(c, stage);
         var scene = new Scene(dashboard, Integer.getInteger("blackout.width", 1340), Integer.getInteger("blackout.height", 850));
         scene.getStylesheets().add(Objects.requireNonNull(getClass().getResource("/blackout.css")).toExternalForm());
         dashboard.shortcuts(scene);
@@ -49,6 +49,9 @@ public final class Walkthrough extends Application {
         stage.show();
         Platform.runLater(() -> {
             try {
+                capture(scene,"-home");
+                ((Button)scene.lookup("#continue")).fire();
+                scene.getRoot().applyCss();scene.getRoot().layout();
                 check(scene.lookup("#fail").isDisabled());
                 var elements = (ComboBox<String>) scene.lookup("#elements");
                 var scenarios = (ComboBox<Scenario>) scene.lookup("#presets");
