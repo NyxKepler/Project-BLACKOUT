@@ -20,7 +20,11 @@ import static et.edu.aau.blackout.model.Units.formatMw;
 final class Dashboard extends BorderPane {
     private final AppController controller;
     private final Stage owner;
-    private final GridCanvas canvas;
+    final GridCanvas canvas;
+    final MenuButton views=new MenuButton("Windows");
+    final CityView city;
+    final StackPane viewport=new StackPane();
+    final ComboBox<String> mode=new ComboBox<>();
     private final ResultsPane results;
     private final ComboBox<String> elements = new ComboBox<>();
     private final ComboBox<Scenario> presets = new ComboBox<>();
@@ -84,7 +88,10 @@ final class Dashboard extends BorderPane {
         this.owner = owner;
         this.controller = controller;
         canvas = new GridCanvas(controller.grid(), controller::select);
+        city=new CityView(controller);
         canvas.setId("grid");
+        mode.getItems().addAll("Schematic","City","Split"); mode.setId("mode");mode.setValue("Schematic");
+        mode.setOnAction(e->view(mode.getValue()));view("Schematic");
         canvas.switchTie=controller::switchTie;
         alarm.getStyleClass().add("danger");alarm.setId("hospital");
         alarm.setMaxWidth(Double.MAX_VALUE);alarm.managedProperty().bind(alarm.visibleProperty());
@@ -103,9 +110,9 @@ final class Dashboard extends BorderPane {
         mission.getChildren().addAll(Kit.gap(),Kit.btn("Retry","retry",()->controller.begin(controller.mission())),
                 Kit.btn("Submit","submit",controller::submit));
         mission.managedProperty().bind(mission.visibleProperty());mission.getStyleClass().add("strip");
-        var diagram = new VBox(0, diagramTitle(), canvas, legend());
+        var diagram = new VBox(0, diagramTitle(), viewport, legend());
         diagram.getStyleClass().add("card");
-        VBox.setVgrow(canvas, Priority.ALWAYS);
+        VBox.setVgrow(viewport, Priority.ALWAYS);
         HBox.setHgrow(diagram, Priority.ALWAYS);
         var middle = new HBox(1, controls(), diagram, inspector());
         VBox.setVgrow(middle, Priority.ALWAYS);
@@ -253,16 +260,25 @@ final class Dashboard extends BorderPane {
         return b;
     }
 
+    void view(String name){
+        viewport.getChildren().clear();
+        if(canvas.getParent() instanceof SplitPane s)s.getItems().clear();
+        if(split!=null){split.getItems().clear();split=null;}
+        if(name.equals("Split")){
+            split=new SplitPane(canvas,city);split.setDividerPositions(.55);viewport.getChildren().add(split);
+        }else viewport.getChildren().add(name.equals("City")?city:canvas);
+    }
+    private SplitPane split;
     private HBox diagramTitle() {
         var box = new HBox(12, label("Network", "heading"), scenario, space(),
-                label(ReportService.NOTICE, "hint"));
+                mode,views);
         box.getStyleClass().add("diagram-title");
         box.setAlignment(Pos.CENTER_LEFT);
         return box;
     }
 
     private HBox legend() {
-        var key = new HBox(16);
+        var key = new HBox(10);
         key.getStyleClass().add("legend");
         key.setAlignment(Pos.CENTER);
         String[] names = {"●  Energized", "●  No power", "▲  Overload", "×  Failed", "– –  Open tie", "━━  Proposed"};
@@ -346,7 +362,7 @@ final class Dashboard extends BorderPane {
         usage.setProgress(cap>0?Math.min(1,(double)load/cap):0);
         rating.setText(id==null?"":formatMw(load)+" / "+formatMw(cap)+"\n"+r.feederOf().getOrDefault(id,""));
         canvas.configure(drawn, dark, heat.isSelected() ? controller.impacts() : List.of());
-        canvas.show(r, id);
+        canvas.show(r,id);city.paint();
         results.render();
         status.setText(state.message());
     }

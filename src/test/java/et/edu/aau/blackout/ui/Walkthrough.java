@@ -172,6 +172,19 @@ public final class Walkthrough extends Application {
                 }
                 reports.go(0);check(c.display().kpis().powered()==12);
                 reports.go(c.frames().size()-1);check(c.display().kpis().suppliedKw()==20300);
+                dashboard.open("Grid");dashboard.grid.mode.setValue("Split");capture(scene,"-split");
+                dashboard.grid.mode.setValue("City");dashboard.grid.mode.setValue("Schematic");
+                dashboard.open("Presenter");dashboard.presenter.go(1);
+                dashboard.presenter.audience(false);dashboard.presenter.mode("Split");dashboard.presenter.mode("City");
+                check(dashboard.windows.containsKey("Audience"));
+                dashboard.presenter.go(2);capture(scene,"-presenter");dashboard.presenter.go(3);
+                check(c.display().kpis().suppliedKw()==20300);
+                dashboard.windows.get("Audience").close();dashboard.presenter.audience(false);
+                dashboard.watch("History",6);dashboard.watch("Telemetry",0);dashboard.settings();
+                check(dashboard.windows.size()==4);c.load(Scenario.G0);
+                List.copyOf(dashboard.windows.values()).forEach(Stage::close);
+                check(dashboard.windows.isEmpty()&&dashboard.watchers.isEmpty());
+                System.out.println("PASS: presenter, audience reopen, live pop-outs, split, history, reports, builder and missions");
                 System.out.println("PASS: compare, apply, undo/redo, scale, advice, heat, dark, inspector, log");
                 System.out.println("PASS: line hit, F, R, scenario load, Space, plan, export, restore, reset, overloads");
             } catch (Throwable ex) {

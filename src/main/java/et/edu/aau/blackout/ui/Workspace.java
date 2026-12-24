@@ -23,10 +23,23 @@ final class Workspace extends BorderPane {
     boolean night;
     BuilderPane builder;
     Reports reports;
+    Presenter presenter;
+    CityView detached;
+    final List<ResultsPane> watchers=new ArrayList<>();
     Workspace(AppController controller,Stage owner){
         this.c=controller; this.owner=owner;
         grid=new Dashboard(c,owner);
         reports=new Reports(this);
+        presenter=new Presenter(this);
+        detached=new CityView(c);
+        command("City view",()->pop("City",detached,960,560));
+        command("Live telemetry",()->watch("Live telemetry",0));
+        command("Event history",()->watch("Event history",6));
+        command("Equipment inspector",()->watch("Inspector",7));
+        command("Recovery explanation",()->watch("Recovery",3));
+        command("Strategy comparison",()->pop("Comparison",new Comparison(this,true),1080,670));
+        command("Presenter console",()->open("Presenter"));
+        command("Audience window",()->presenter.audience(false));
         var bar=(HBox)grid.getTop(); grid.setTop(null);
         var items=bar.getChildren();
         items.remove(0,2);
@@ -51,13 +64,23 @@ final class Workspace extends BorderPane {
         setTop(bar);
         style(rail,"rail");rail.setPadding(new Insets(12,6,10,6));
         rail.setAlignment(Pos.TOP_CENTER);setLeft(rail);
-        link("Home","⌂");link("Grid","⊞");link("Builder","✎");link("Compare","▥");link("Training","⚑");link("Reports","▤");
+        link("Home","⌂");link("Grid","⊞");link("Builder","✎");link("Compare","▥");link("Training","⚑");link("Reports","▤");link("Presenter","▣");
         grid.comparePage.setOnAction(e->open("Compare"));
         rail.getChildren().addAll(spring(),btn("⚙","preferences",this::settings),style(btn("AK","profile",this::profile),"avatar"));
         c.property().addListener((o,a,b)->{
             if(page.getText().equals("Home") && a.result()!=b.result()) open("Home");
+            watchers.forEach(ResultsPane::render);detached.paint();
         });
         open("Home");
+    }
+    void command(String name,Runnable action){
+        var item=new MenuItem(name);item.setOnAction(e->action.run());grid.views.getItems().add(item);
+    }
+    void watch(String title,int tab){
+        if(windows.containsKey(title)){windows.get(title).toFront();return;}
+        var pane=new ResultsPane(c);pane.show(tab);watchers.add(pane);
+        var window=pop(title,pane,940,390);
+        window.addEventHandler(WindowEvent.WINDOW_HIDDEN,e->watchers.remove(pane));
     }
     void link(String name,String glyph){
         var b=btn(glyph,"nav"+name.replace(" ",""),()->open(name));
@@ -65,7 +88,7 @@ final class Workspace extends BorderPane {
     }
     void theme(boolean value){
         night=value;getStyleClass().remove("night"); if(night)getStyleClass().add("night");
-        grid.setNight(value);
+        grid.setNight(value);presenter.refresh();reports.refresh();
         for(var w:windows.values()){
             var root=w.getScene().getRoot(); root.getStyleClass().remove("night");if(night)root.getStyleClass().add("night");
         }
@@ -78,6 +101,7 @@ final class Workspace extends BorderPane {
         setCenter(switch(name){
             case "Grid" -> grid;
             case "Builder" -> {if(builder==null)builder=new BuilderPane(this);builder.refresh();yield builder;}
+            case "Presenter" -> presenter;
             case "Reports" -> {reports.load(c.frames());yield reports;}
             case "Training" -> training();
             case "Compare" -> scroll(new Comparison(this,false));
@@ -133,7 +157,7 @@ final class Workspace extends BorderPane {
         var root=new StackPane(body);if(night)root.getStyleClass().add("night");
         var scene=new Scene(root,width,height);
         scene.getStylesheets().addAll(owner.getScene().getStylesheets());
-        win.setScene(scene);windows.put(title,win);win.setOnHidden(e->windows.remove(title));win.show();return win;
+        win.setScene(scene);windows.put(title,win);win.setOnHidden(e->{windows.remove(title);root.getChildren().clear();});win.show();return win;
     }
     void settings(){
         var toggle=new CheckBox("Dark appearance");toggle.setSelected(night);
