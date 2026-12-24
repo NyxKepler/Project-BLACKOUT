@@ -16,14 +16,15 @@ public final class MainApp extends Application {
                 Math.min(940, bounds.getHeight() - 54));
         scene.getStylesheets().add(Objects.requireNonNull(getClass().getResource("/blackout.css")).toExternalForm());
         dashboard.shortcuts(scene);
-        stage.setTitle("BLACKOUT 2.0  /  Grid simulator");
+        stage.setTitle("BLACKOUT  /  Grid simulator");
         stage.setMinWidth(Math.min(1040, bounds.getWidth()));
         stage.setMinHeight(Math.min(710, bounds.getHeight()));
         stage.getIcons().add(Kit.LOGO);
         stage.setScene(scene);
         stage.show();
         if (getParameters().getRaw().contains("--smoke")) {
-            dashboard.open("Builder");dashboard.open("Training");dashboard.open("Grid");
+            dashboard.open("Builder");
+            dashboard.open("Grid");
             controller.load(et.edu.aau.blackout.application.Scenario.G1);
             controller.recover();
             if (controller.display().plan().size() != 3 || !controller.apply() ||
@@ -31,8 +32,7 @@ public final class MainApp extends Application {
             var json = new et.edu.aau.blackout.io.GridJson();
             if (!json.encode(controller.grid(), controller.display().basedOn()).contains("TL7"))
                 throw new AssertionError("JSON export");
-            dashboard.open("Reports");dashboard.open("Presenter");
-            dashboard.presenter.audience(false);
+            dashboard.open("Live telemetry");
             javafx.application.Platform.runLater(javafx.application.Platform::exit);
         }
         if (Boolean.getBoolean("blackout.smoke")) javafx.application.Platform.runLater(javafx.application.Platform::exit);

@@ -22,7 +22,7 @@ class RecoveryTest {
                 .map(p -> p.consumerId() + ":" + String.join(",", p.switchesToClose())).toList()));
         assertEquals(expected.getProperty("blocked"), join(r.unrestorable().stream()
                 .map(u -> u.consumerId() + ":" + u.reason()).toList()));
-        var after = replay(r);
+        var after = project(r);
         assertEquals(expected.getProperty("projected"), loads(after));
         assertEquals(index == 5 ? 2 : 0, after.kpis().overloads());
         if (index == 1) {
@@ -32,7 +32,7 @@ class RecoveryTest {
         assertThrows(UnsupportedOperationException.class, () -> r.plan().clear());
     }
 
-    private AnalysisResult replay(AnalysisResult r) {
+    private AnalysisResult project(AnalysisResult r) {
         var trial = r.basedOn();
         for (var route : r.plan()) {
             assertTrue(Collections.disjoint(trial.failed(), route.nodeIds()));
@@ -73,7 +73,7 @@ class RecoveryTest {
             assertEquals(12, all.size());
             assertTrue(Collections.disjoint(r.affected(), r.energized()));
             assertEquals(r.affected().size(), r.plan().size() + r.unrestorable().size());
-            assertEquals(0, replay(r).kpis().overloads());
+            assertEquals(0, project(r).kpis().overloads());
         }
     }
 }

@@ -1,8 +1,7 @@
-name: Windows release
+name: Windows build
 on:
   push:
-    branches: ['feature/enhanced-blackout', 'feature/blackout-2.0', 'main']
-    tags: ['v1.0']
+    branches: ['feature/blackout-oop', 'main']
   workflow_dispatch:
 permissions:
   contents: read
@@ -18,12 +17,10 @@ jobs:
           java-version: '21'
           cache: maven
       - run: mvn -B -ntp clean verify
-      - run: ./scripts/api-docs.ps1
       - run: ./scripts/package-windows.ps1
       - run: ./scripts/check-package.ps1
       - name: Prepare portable application
         run: |
-          Copy-Item -Recurse target/api target/windows/BLACKOUT/docs/api
           Compress-Archive -Path target/windows/BLACKOUT -DestinationPath BLACKOUT-Windows-x64.zip
           (Get-FileHash BLACKOUT-Windows-x64.zip -Algorithm SHA256).Hash + '  BLACKOUT-Windows-x64.zip' | Set-Content SHA256SUMS.txt -Encoding ascii
       - uses: actions/upload-artifact@v4
@@ -32,20 +29,3 @@ jobs:
           path: |
             BLACKOUT-Windows-x64.zip
             SHA256SUMS.txt
-            docs/BLACKOUT-guide.pdf
-            docs/BLACKOUT-demo.pptx
-  publish:
-    if: github.ref == 'refs/tags/v1.0'
-    needs: package
-    permissions:
-      contents: write
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          name: BLACKOUT-Windows-x64
-      - name: Publish verified build
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh release create v1.0 --repo "$GITHUB_REPOSITORY" --verify-tag --title "BLACKOUT 1.0" --notes "Classroom grid simulator for Windows x64. Extract the entire ZIP, then run BLACKOUT.exe. Includes a Java 21 runtime, sample grid, example report and classroom materials. For teaching only." BLACKOUT-Windows-x64.zip SHA256SUMS.txt docs/BLACKOUT-guide.pdf docs/BLACKOUT-demo.pptx

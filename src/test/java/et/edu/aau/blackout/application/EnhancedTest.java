@@ -91,16 +91,12 @@ class EnhancedTest {
         assertEquals(40, new ContingencyAnalyzer().scan(c.grid(), c.display().basedOn()).size());
     }
 
-    @Test void adviceIsOptionalAndDoesNotMutate() {
+    @Test void recoveryPreservesConnectedAreas() {
         c.load(Scenario.G2);
         c.recover();
-        assertEquals(1, c.advice().size());
-        assertTrue(c.advice().getFirst().contains("R4"));
-        assertTrue(c.report().contains("free 1.2 MW for H2"));
-        assertTrue(c.current().result().energized().contains("R4"));
-        c.load(Scenario.G1);
-        c.recover();
-        assertTrue(c.advice().isEmpty());
+        assertTrue(c.projection().energized().containsAll(c.display().energized()));
+        assertTrue(c.projection().energized().contains("R4"));
+        assertTrue(c.projection().affected().contains("H2"));
     }
 
     @Test void persistenceIsAtomic(@TempDir Path temp) throws Exception {

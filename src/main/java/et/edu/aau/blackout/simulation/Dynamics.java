@@ -7,9 +7,7 @@ import java.util.*;
 /** Teaching model. Trips occur after three consecutive simulated seconds of excess load.
  * A deliberately unprotected emergency transfer can overload another transformer. */
 public final class Dynamics {
-    private static final double[] DAY={.88,.84,.82,.80,.82,.87,.97,1.10,1.14,1.1,1.05,1.01,.98,1,1.05,1.08,1.12,1.18,1.24,1.36,1.29,1.11,1,.92};
     private final Map<String,Integer> timers=new TreeMap<>();
-    public static double factor(int hour){return DAY[Math.floorMod(hour,24)];}
     public Map<String,Integer> remaining(){return Map.copyOf(timers);}
     public void reset(){timers.clear();}
     public void reconcile(AnalysisResult r){

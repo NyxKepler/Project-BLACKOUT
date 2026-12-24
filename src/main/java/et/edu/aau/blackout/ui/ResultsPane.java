@@ -16,30 +16,6 @@ final class ResultsPane extends VBox {
     private final VBox rows = new VBox();
     private final List<Button> tabs = new ArrayList<>();
     private int active;
-    private final Deque<Kpis> trend=new ArrayDeque<>();
-    private long last=-1;
-    private Node graph(boolean resilience){
-        var plot=new javafx.scene.canvas.Canvas(300,52);
-        var g=plot.getGraphicsContext2D();
-        var color=javafx.scene.paint.Color.web(resilience?"#20ab84":"#e68740");
-        g.setStroke(color);g.setFill(color.deriveColor(0,1,1,.16));g.setLineWidth(2);g.beginPath();
-        double max=trend.stream().mapToInt(Kpis::unservedKw).max().orElse(0);int i=0;
-        double y=0;
-        for(var k:trend){
-            y=48-44*(resilience?k.resilience()/100:k.unservedKw()/Math.max(max,1));
-            g.lineTo(300.0*i++/Math.max(1,trend.size()-1),y);
-        }
-        g.lineTo(300,y);g.stroke();g.lineTo(300,52);g.lineTo(0,52);g.closePath();g.fill();
-        var k=trend.getLast();
-        return new VBox(4,Kit.txt(resilience?Kit.fmt("RESILIENCE    %.1f%%",k.resilience()):"UNSERVED    "+formatMw(k.unservedKw()),"caption"),plot);
-    }
-    void historyFrom(ResultsPane source){trend.addAll(source.trend);last=source.last;}
-    private void sample(){
-        if(last==controller.revision())return;
-        trend.add(controller.current().result().kpis());if(trend.size()>100)trend.removeFirst();
-        last=controller.revision();
-    }
-
     ResultsPane(AppController controller) {
         this.controller = controller;
         getStyleClass().add("card");
@@ -69,7 +45,6 @@ final class ResultsPane extends VBox {
     }
 
     void render() {
-        sample();
         var r = controller.display();
         tabs.get(2).setText("Affected   " + r.affected().size());
         tabs.get(3).setText("Recovery" + (r.recoveryRequested() ? "   " + r.plan().size() : ""));
@@ -78,8 +53,6 @@ final class ResultsPane extends VBox {
         rows.getChildren().clear();
         switch (active) {
             case 0 -> {
-                var charts=Kit.row(graph(true),Kit.gap(),graph(false),Kit.gap(),Kit.txt("Snapshots   "+trend.size(),"strong"));
-                charts.getStyleClass().add("result-row");rows.getChildren().add(charts);
                 row("Powered", String.join("    ", r.energized()), r.energized().size() + " areas");
                 row("No power", String.join("    ", r.affected()), formatMw(r.kpis().unservedKw()));
                 row("Faults", String.join("    ", r.basedOn().failed()), r.basedOn().failed().size() + " failed");
@@ -105,7 +78,6 @@ final class ResultsPane extends VBox {
                             + "      " + String.join("  →  ", p.nodeIds()) + String.format(Locale.ROOT, "      %.2f km", p.lengthKm())
                             + "      +" + formatMw(p.demandKw()), controller.effect(p));
                 }
-                for (String tip : controller.advice()) row("Advisory", tip, "Hypothetical");
                 if (!r.recoveryRequested()) empty("Choose Recover to preview feasible routes.");
                 else if (r.plan().isEmpty()) empty(r.affected().isEmpty() ? "No areas need recovery." : "No feasible routes. See Unrestorable for details.");
                 else if (!r.unrestorable().isEmpty()) {
@@ -114,7 +86,6 @@ final class ResultsPane extends VBox {
             }
             case 4 -> {
                 for (var u : r.unrestorable()) row(u.consumerId(), u.reason().toString().replace('_', ' '), u.detail());
-                for (String tip : controller.advice()) row("Advisory", tip, "Hypothetical");
                 if (r.unrestorable().isEmpty()) empty(r.recoveryRequested() ? "No blocked areas." : "Run Recover to check each affected area.");
             }
             case 5 -> {

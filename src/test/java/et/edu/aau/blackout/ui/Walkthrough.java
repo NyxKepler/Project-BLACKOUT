@@ -71,12 +71,23 @@ public final class Walkthrough extends Application {
                 check(c.current().result().plan().size() == 3);
                 check(scene.lookup("#hospital").isVisible());
                 capture(scene, "-g1");
-                var file = Files.createTempFile("blackout-walkthrough", ".txt");
-                check(c.export(Optional.of(file)));
-                check(Files.readString(file).contains("Close TL3"));
-                if (System.getProperty("blackout.capture") != null)
-                    Files.copy(file, Path.of(System.getProperty("blackout.capture") + "-G1.txt"), StandardCopyOption.REPLACE_EXISTING);
-                Files.delete(file);
+                var export = (MenuButton) scene.lookup("#export");
+                check(export.getItems().stream().map(MenuItem::getText).toList().equals(List.of("PNG", "CSV")));
+                var file = Files.createTempFile("blackout", ".csv");
+                var png = Files.createTempFile("blackout", ".png");
+                try {
+                    dashboard.grid.saveReport(file, "CSV");
+                    dashboard.grid.saveReport(png, "PNG");
+                    check(Files.readString(file).contains("3000,0,3000,Offline"));
+                    check(ImageIO.read(png.toFile()).getWidth() > 300);
+                    if (System.getProperty("blackout.capture") != null) {
+                        Files.copy(png, Path.of(System.getProperty("blackout.capture") + "-grid.png"), StandardCopyOption.REPLACE_EXISTING);
+                        Files.copy(file, Path.of(System.getProperty("blackout.capture") + "-areas.csv"), StandardCopyOption.REPLACE_EXISTING);
+                    }
+                } finally {
+                    Files.delete(file);
+                    Files.delete(png);
+                }
                 elements.setValue("T2");
                 ((Button) scene.lookup("#restore")).fire();
                 check(!c.changed());
@@ -106,8 +117,7 @@ public final class Walkthrough extends Application {
                 scenarios.setValue(Scenario.G2);
                 ((Button) scene.lookup("#load")).fire();
                 press(scene, KeyCode.SPACE);
-                check(c.advice().getFirst().contains("R4"));
-                capture(scene, "-advice");
+                check(c.projection().affected().contains("H2"));
                 scenarios.setValue(Scenario.G0);
                 ((Button) scene.lookup("#load")).fire();
                 if (System.getProperty("blackout.capture") != null)
@@ -131,21 +141,15 @@ public final class Walkthrough extends Application {
                 capture(scene, "-inspect");
                 ((Button) scene.lookup("#tab6")).fire();
                 check(!c.events().isEmpty());
-                ((Slider)scene.lookup("#hour")).setValue(19);
-                check(c.display().basedOn().demandScale()==1.36);
-                ((CheckBox)scene.lookup("#cascade")).fire();
-                dashboard.open("Training");capture(scene,"-training");
-                ((Button)scene.lookup("#mission0")).fire();check(c.mission()==Mission.FIRST);
-                c.switchTie("TL1");((Button)scene.lookup("#submit")).fire();check(c.completed().contains(Mission.FIRST));
-                c.load(Scenario.G1);c.scale(1.2);dashboard.open("Compare");
-                var released=new java.util.concurrent.atomic.AtomicBoolean();
-                var waitForPlan=new javafx.animation.Timeline(new javafx.animation.KeyFrame(javafx.util.Duration.millis(80),ev->{
-                    if(scene.lookup("#choice1")!=null&&!released.getAndSet(true))Platform.exitNestedEventLoop(stage,true);
-                }));
-                waitForPlan.setCycleCount(150);waitForPlan.setOnFinished(ev->Platform.exitNestedEventLoop(stage,false));
-                waitForPlan.play();check(Boolean.TRUE.equals(Platform.enterNestedEventLoop(stage)));waitForPlan.stop();
-                capture(scene,"-compare");
-                ((Button)scene.lookup("#choice1")).fire();check(c.display().affected().contains("H1"));
+                check(scene.lookup("#play") == null && scene.lookup("#mode") == null);
+                check(scene.lookup("#navTraining") == null && scene.lookup("#navReports") == null);
+                dashboard.open("Live telemetry");
+                dashboard.applyCss();
+                dashboard.layout();
+                ((Button) scene.lookup("#raise")).fire();
+                check(c.display().basedOn().demandScale() == 1.05);
+                check(scene.getRoot().lookupAll(".chart").size() == 2);
+                capture(scene, "-telemetry");
                 dashboard.theme(false);dashboard.open("Builder");var builder=dashboard.builder;
                 dashboard.applyCss();dashboard.layout();
                 builder.add("Transformer",new javafx.geometry.Point2D(540,155));
@@ -161,29 +165,7 @@ public final class Walkthrough extends Application {
                 builder.pick("T5",null);
                 capture(scene,"-builder");((Button)scene.lookup("#runDraft")).fire();
                 check(c.grid().nodes().size()==19);
-                c.load(Scenario.G1);c.recover();c.apply();dashboard.open("Reports");
-                var reports=dashboard.reports;capture(scene,"-reports");
-                var bytes=reports.capture();check(bytes.length>10000);
-                var impacts=new et.edu.aau.blackout.simulation.ContingencyAnalyzer().scan(c.grid(),c.display().basedOn());
-                for(String ext:List.of("html","csv")){
-                    var report=Reports.render(ext,bytes,c.report(),c.events(),c.display(),impacts);
-                    check(report.contains("S1-T1")&&report.contains("20300")==ext.equals("csv"));
-                    if(System.getProperty("blackout.capture")!=null)Files.writeString(Path.of(System.getProperty("blackout.capture")+"."+ext),report);
-                }
-                reports.go(0);check(c.display().kpis().powered()==12);
-                reports.go(c.frames().size()-1);check(c.display().kpis().suppliedKw()==20300);
-                dashboard.open("Grid");dashboard.grid.mode.setValue("Split");capture(scene,"-split");
-                dashboard.grid.mode.setValue("City");dashboard.grid.mode.setValue("Schematic");
-                dashboard.open("Presenter");dashboard.presenter.go(1);
-                dashboard.presenter.audience(false);dashboard.presenter.mode("Split");dashboard.presenter.mode("City");
-                check(dashboard.windows.containsKey("Audience"));
-                dashboard.presenter.go(2);capture(scene,"-presenter");dashboard.presenter.go(3);
-                check(c.display().kpis().suppliedKw()==20300);
-                dashboard.windows.get("Audience").close();dashboard.presenter.audience(false);
-                dashboard.watch("History",6);dashboard.watch("Telemetry",0);dashboard.settings();
-                check(dashboard.windows.size()==4);c.load(Scenario.G0);
-                List.copyOf(dashboard.windows.values()).forEach(Stage::close);
-                check(dashboard.windows.isEmpty()&&dashboard.watchers.isEmpty());
+                c.load(Scenario.G0);
                 dashboard.open("Grid");dashboard.applyCss();dashboard.layout();
                 if(!dashboard.grid.cascade.isSelected())dashboard.grid.cascade.fire();
                 c.scale(1.25);
@@ -194,8 +176,8 @@ public final class Walkthrough extends Application {
                 check(!c.display().basedOn().open().contains("TL1"));dashboard.grid.cascade.fire();
                 c.load(Scenario.G0);
                 capture(scene,"-overview");dashboard.theme(true);capture(scene,"-night");
-                System.out.println("PASS: presenter, audience reopen, live pop-outs, split, history, reports, builder and missions");
-                System.out.println("PASS: compare, apply, undo/redo, scale, advice, heat, dark, inspector, log");
+                System.out.println("PASS: telemetry, PNG and CSV, grid editor and automatic overload trip");
+                System.out.println("PASS: preview, apply, undo/redo, scale, heat, dark, inspector, log");
                 System.out.println("PASS: line hit, F, R, scenario load, Space, plan, export, restore, reset, overloads");
             } catch (Throwable ex) {
                 failure = ex;

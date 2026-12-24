@@ -16,7 +16,6 @@ foreach ($module in @("base", "graphics", "controls")) {
 & "$javaDir\jpackage.exe" --type app-image --name BLACKOUT --app-version 2.0 --input $inputDir --dest $Destination --main-jar blackout-2.0.jar --main-class et.edu.aau.blackout.ui.Launcher --add-modules java.desktop,java.logging,java.prefs,java.xml,java.scripting,jdk.unsupported,jdk.unsupported.desktop,jdk.charsets,jdk.crypto.ec --java-options "--enable-native-access=ALL-UNNAMED"
 if ($LASTEXITCODE -ne 0) { throw "jpackage failed." }
 $folder = Join-Path $Destination 'BLACKOUT'
-Copy-Item "$root\docs" -Destination "$folder\docs" -Recurse
 Copy-Item "$root\README.md" $folder
 Copy-Item "$root\examples" -Destination "$folder\examples" -Recurse
 Write-Output "Created $folder\BLACKOUT.exe"

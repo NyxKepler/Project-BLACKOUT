@@ -15,9 +15,7 @@ class DynamicsTest {
         var d=new Dynamics();for(int n=0;n<3;n++)c.step(d);
         assertTrue(c.display().basedOn().failed().contains("T2"));
     }
-    @Test void dayAndTrace(){
-        assertEquals(.80,Dynamics.factor(3));assertEquals(1.36,Dynamics.factor(19));
-        assertEquals(Dynamics.factor(0),Dynamics.factor(24));
+    @Test void faultTrace(){
         assertEquals(Set.of("H1","T2-H1","T2"),Dynamics.faultPath(g,g.initial().withFailed("T2"),"H1"));
         assertEquals(Set.of("H1","T2-H1"),Dynamics.faultPath(g,g.initial().withFailed("T2-H1"),"H1"));
     }

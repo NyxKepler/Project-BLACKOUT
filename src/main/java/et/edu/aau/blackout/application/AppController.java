@@ -4,12 +4,10 @@ import et.edu.aau.blackout.algorithms.*;
 import et.edu.aau.blackout.io.SampleGridFactory;
 import et.edu.aau.blackout.model.*;
 import et.edu.aau.blackout.network.*;
-import et.edu.aau.blackout.services.ReportService;
 import et.edu.aau.blackout.simulation.*;
 import javafx.beans.property.*;
 import java.io.IOException;
 import java.nio.file.Path;
-import java.time.LocalDateTime;
 import java.util.*;
 import static et.edu.aau.blackout.model.Units.formatMw;
 
@@ -25,23 +23,9 @@ public final class AppController {
     private long revision;
     private List<ContingencyAnalyzer.Impact> impacts = List.of();
     private final GridSimulator simulator = new GridSimulator();
-    private final ReportService reports = new ReportService();
     private final ReadOnlyObjectWrapper<AppState> state = new ReadOnlyObjectWrapper<>();
     private long run;
 
-    private final List<et.edu.aau.blackout.io.Replay.Frame> timeline=new ArrayList<>();
-    private boolean replaying;
-    public List<et.edu.aau.blackout.io.Replay.Frame> frames(){return List.copyOf(timeline);}
-    private void remember(String label,AnalysisResult r){
-        if(!replaying)timeline.add(new et.edu.aau.blackout.io.Replay.Frame(label,grid,r.basedOn(),r.recoveryRequested()));
-    }
-    public void replay(et.edu.aau.blackout.io.Replay.Frame frame){
-        replaying=true;
-        try{
-            transition(frame.grid(),frame.state(),Scenario.G0,null,frame.label(),true);
-            if(frame.preview())recover();
-        }finally{replaying=false;}
-    }
     public AppController() { load(Scenario.G0); }
     public PowerGrid grid() { return grid; }
     public AppState current() { return state.get(); }
@@ -88,7 +72,6 @@ public final class AppController {
         before = null;
         after = simulator.project(grid, r);
         previous = false;
-        remember("Recovery preview",r);
         record(message);
         state.set(new AppState(s.preset(), s.selected(), r, message));
     }
@@ -104,7 +87,6 @@ public final class AppController {
     private void transition(PowerGrid g, GridState next, Scenario preset, String id, String event,
                             boolean save, AnalysisResult prior) {
         var result = simulator.analyze(g, next, run + 1);
-        if(!manual)mission=null;
         if (save && current() != null && (grid != g || !current().result().basedOn().equals(next)))
             history.save(snapshot());
         run++;
@@ -114,7 +96,6 @@ public final class AppController {
         previous = false;
         before = prior;
         after = null;
-        remember(event,result);
         record(event);
         state.set(new AppState(preset, id, result, summary(event, result)));
     }
@@ -188,48 +169,16 @@ public final class AppController {
                 s.preset() + (s.preset().state(grid).equals(s.result().basedOn()) ? "" : " (modified)");
     }
 
-    private Mission mission;
-    private AnalysisResult start;
-    private Strategies.Outcome opponent;
-    private int moves;
-    private boolean manual;
-    private final Set<Mission> completed=EnumSet.noneOf(Mission.class);
-    public Set<Mission> completed(){return Set.copyOf(completed);}
-    public Mission mission(){return mission;}
-    public void begin(Mission goal){
-        load(Scenario.G1);scale(goal.scale);mission=goal;moves=0;
-        start=current().result();opponent=new Strategies().priority(grid,start);
-        message(goal.goal());
-    }
-    public String challenge(){
-        if(mission==null)return "";
-        var player=Strategies.measure("Manual",grid,start,current().result());
-        return mission.title+"  ·  "+mission.goal()+"   |   "+moves+"/"+mission.budget+" closures   |   You "+player.score()+"  /  Algorithm "+opponent.score();
-    }
-    public boolean submit(){
-        if(mission==null)return false;
-        var result=Strategies.measure("Manual",grid,start,current().result());
-        boolean pass=mission.passed(result,opponent,moves);
-        if(pass)completed.add(mission);
-        message((pass?"Passed! ":"Try again. ")+challenge());
-        return pass;
-    }
-    public boolean implement(Strategies.Outcome choice){
-        if(choice.base()!=current().result()||choice.result().kpis().overloads()>0)return false;
-        transition(grid,choice.result().basedOn(),current().preset(),null,choice.name()+" "+choice.ties(),true,current().result());
-        return true;
-    }
     public void switchTie(String id) {
-        if(comparing() || !grid.lines().containsKey(id) || grid.line(id).initiallyClosed())return;
-        var s=current().result().basedOn();
-        if(s.failed().contains(id)){message("Restore the failed tie first.");return;}
-        boolean close=s.open().contains(id);
-        if(mission!=null&&close)moves++;
-        manual=true;
-        try {
-            transition(grid,close?s.withClosed(id):s.withOpen(id),current().preset(),id,
-                    (close?"Manual close ":"Manual open ")+id,true);
-        } finally {manual=false;}
+        if (comparing() || !grid.lines().containsKey(id) || grid.line(id).initiallyClosed()) return;
+        GridState state = current().result().basedOn();
+        if (state.failed().contains(id)) {
+            message("Restore the failed tie first.");
+            return;
+        }
+        boolean close = state.open().contains(id);
+        GridState next = close ? state.withClosed(id) : state.withOpen(id);
+        transition(grid, next, current().preset(), id, (close ? "Closed " : "Opened ") + id, true);
     }
 
     public void step(Dynamics clock){
@@ -301,31 +250,5 @@ public final class AppController {
         var s = current();
         record(text);
         state.set(new AppState(s.preset(), s.selected(), s.result(), text));
-    }
-
-    public String report() {
-        var s = current();
-        String scenario = scenarioName();
-        return reports.render(grid, s.result(), scenario, LocalDateTime.now())
-                + String.format(Locale.ROOT, "%nResilience now %.2f%%   Projected %.2f%%%n",
-                s.result().kpis().resilience(), projection().kpis().resilience());
-    }
-
-    public List<String> advice() {
-        var r = display();
-        var advisor = new LoadShedAdvisor();
-        return r.unrestorable().stream().flatMap(u -> advisor.suggest(grid, r.basedOn(), r.allocation(),
-                r.plan(), u).stream()).toList();
-    }
-
-    public boolean export(Optional<Path> path) {
-        try {
-            boolean saved = reports.save(path, report());
-            message(saved ? "Saved report to " + path.get() : "Export cancelled.");
-            return saved;
-        } catch (IOException | SecurityException ex) {
-            message("Could not save the report. Choose a writable file and try again.");
-            return false;
-        }
     }
 }

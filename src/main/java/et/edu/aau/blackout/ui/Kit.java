@@ -28,7 +28,6 @@ final class Kit {
     }
     static <T extends Node> T style(T n,String css){n.getStyleClass().add(css);return n;}
     static Region gap(){Region g=new Region(); HBox.setHgrow(g,Priority.ALWAYS);return g;}
-    static Region spring(){Region g=new Region(); VBox.setVgrow(g,Priority.ALWAYS);return g;}
     static HBox row(Node... nodes){
         var box=new HBox(9,nodes); box.setAlignment(Pos.CENTER_LEFT);return box;
     }
