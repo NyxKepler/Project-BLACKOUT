@@ -33,6 +33,7 @@ final class ResultsPane extends VBox {
         var k=trend.getLast();
         return new VBox(4,Kit.txt(resilience?Kit.fmt("RESILIENCE    %.1f%%",k.resilience()):"UNSERVED    "+formatMw(k.unservedKw()),"caption"),plot);
     }
+    void historyFrom(ResultsPane source){trend.addAll(source.trend);last=source.last;}
     private void sample(){
         if(last==controller.revision())return;
         trend.add(controller.current().result().kpis());if(trend.size()>100)trend.removeFirst();

@@ -184,6 +184,16 @@ public final class Walkthrough extends Application {
                 check(dashboard.windows.size()==4);c.load(Scenario.G0);
                 List.copyOf(dashboard.windows.values()).forEach(Stage::close);
                 check(dashboard.windows.isEmpty()&&dashboard.watchers.isEmpty());
+                dashboard.open("Grid");dashboard.applyCss();dashboard.layout();
+                if(!dashboard.grid.cascade.isSelected())dashboard.grid.cascade.fire();
+                c.scale(1.25);
+                var timerTest=new javafx.animation.PauseTransition(javafx.util.Duration.seconds(3.6));
+                timerTest.setOnFinished(e->Platform.exitNestedEventLoop(timerTest,true));timerTest.play();
+                Platform.enterNestedEventLoop(timerTest);
+                check(c.display().basedOn().failed().contains("T2"));
+                check(!c.display().basedOn().open().contains("TL1"));dashboard.grid.cascade.fire();
+                c.load(Scenario.G0);
+                capture(scene,"-overview");dashboard.theme(true);capture(scene,"-night");
                 System.out.println("PASS: presenter, audience reopen, live pop-outs, split, history, reports, builder and missions");
                 System.out.println("PASS: compare, apply, undo/redo, scale, advice, heat, dark, inspector, log");
                 System.out.println("PASS: line hit, F, R, scenario load, Space, plan, export, restore, reset, overloads");

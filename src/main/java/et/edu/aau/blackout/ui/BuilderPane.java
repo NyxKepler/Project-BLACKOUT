@@ -35,7 +35,7 @@ final class BuilderPane extends BorderPane {
             btn("Save","saveDraft",()->file(true)),style(btn("Run  ▶","runDraft",()->guard(()->{
                 w.c.runDraft(draft);w.open("Grid");
             })),"primary"));
-        setTop(new VBox(8,actions,row(status,gap(),snap),new Separator()));
+        setTop(new VBox(8,actions,row(status,gap(),snap,btn("−","outDraft",()->map.zoom(.85)),btn("+","inDraft",()->map.zoom(1.15)),btn("Fit","fitDraft",()->map.zoom(0))),new Separator()));
         var palette=card(txt("COMPONENTS","caption"));
         palette.setMinWidth(145);
         for(String s:List.of("Select","Source","Transformer","Hospital","Water pump","School","Industry","Housing","Line","Tie")){
@@ -51,7 +51,7 @@ final class BuilderPane extends BorderPane {
         map.setOnDragDropped(e->{
             if(e.getGestureSource() instanceof ToggleButton b){add(b.getText(),at(e.getX(),e.getY()));e.setDropCompleted(true);}e.consume();
         });
-        map.setOnMousePressed(e->{moving=map.hit(e.getX(),e.getY());dragged=false;});
+        map.setOnMousePressed(e->{if(e.getButton()!=MouseButton.PRIMARY)return;moving=map.hit(e.getX(),e.getY());dragged=false;});
         map.setOnMouseDragged(e->{
             if(!placing()&&!wiring()&&moving!=null&&draft.nodes().containsKey(moving)){
                 dragged=true;var p=at(e.getX(),e.getY());var n=draft.node(moving);
@@ -59,14 +59,16 @@ final class BuilderPane extends BorderPane {
             }
         });
         map.setOnMouseReleased(e->{
+            if(e.getButton()!=MouseButton.PRIMARY)return;
             if(dragged){
                 var p=at(e.getX(),e.getY());var n=draft.node(moving);
                 commit(Editor.edit(draft,moving,Editor.update(n,p.getX(),p.getY(),kw(n),n.name()),null),moving);
             }
         });
-        map.setOnMouseClicked(e->{if(!dragged)guard(()->pick(map.hit(e.getX(),e.getY()),at(e.getX(),e.getY())));});
+        map.setOnMouseClicked(e->{if(e.getButton()==MouseButton.PRIMARY&&!dragged)guard(()->pick(map.hit(e.getX(),e.getY()),at(e.getX(),e.getY())));});
         properties.setPrefWidth(196);properties.setMinWidth(196);
-        setLeft(scroll(palette));setCenter(map);setRight(scroll(properties));show(null);
+        var left=scroll(palette);left.setPrefWidth(152);left.setMinWidth(150);
+        setLeft(left);setCenter(map);setRight(scroll(properties));show(null);
     }
     void refresh(){paint(draft,selected);}
     private void paint(PowerGrid g,String id){map.configure(g,w.night,List.of());map.show(new GridSimulator().analyze(g,g.initial()),id);}

@@ -1,7 +1,7 @@
 name: Windows release
 on:
   push:
-    branches: ['feature/enhanced-blackout', 'main']
+    branches: ['feature/enhanced-blackout', 'feature/blackout-2.0', 'main']
     tags: ['v1.0']
   workflow_dispatch:
 permissions:

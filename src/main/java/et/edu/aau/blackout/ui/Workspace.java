@@ -61,6 +61,8 @@ final class Workspace extends BorderPane {
         theme.setOnAction(e->theme(!night));
         var export=(Button)items.stream().filter(n->"export".equals(n.getId())).findFirst().orElseThrow();
         export.setOnAction(e->open("Reports"));
+        var load=(Button)items.stream().filter(n->"load".equals(n.getId())).findFirst().orElseThrow();
+        load.addEventHandler(javafx.event.ActionEvent.ACTION,e->open("Grid"));
         setTop(bar);
         style(rail,"rail");rail.setPadding(new Insets(12,6,10,6));
         rail.setAlignment(Pos.TOP_CENTER);setLeft(rail);
@@ -78,7 +80,7 @@ final class Workspace extends BorderPane {
     }
     void watch(String title,int tab){
         if(windows.containsKey(title)){windows.get(title).toFront();return;}
-        var pane=new ResultsPane(c);pane.show(tab);watchers.add(pane);
+        var pane=new ResultsPane(c);pane.historyFrom(grid.results);pane.show(tab);watchers.add(pane);
         var window=pop(title,pane,940,390);
         window.addEventHandler(WindowEvent.WINDOW_HIDDEN,e->watchers.remove(pane));
     }
@@ -93,6 +95,7 @@ final class Workspace extends BorderPane {
             var root=w.getScene().getRoot(); root.getStyleClass().remove("night");if(night)root.getStyleClass().add("night");
         }
         if(builder!=null)builder.refresh();
+        if(page.getText().equals("Compare"))open("Compare");
         if(page.getText().equals("Home"))open("Home");
     }
     void open(String name){
@@ -136,12 +139,16 @@ final class Workspace extends BorderPane {
                 wide(btn("▱   Open project","open",()->{grid.json(false);open("Grid");})),
                 wide(btn("⚑   Training    "+c.completed().size()+" / 6","training",()->open("Training"))));
         quick.getChildren().forEach(n->n.setStyle("-fx-padding: 13; -fx-font-size: 14px;"));
-        var samples=card(txt("Sample scenarios","heading"));
+        var samples=card(txt(grid.recent.isEmpty()?"Sample scenarios":"Recent projects","heading"));
+        for(var path:grid.recent.stream().limit(3).toList()){
+            samples.getChildren().add(row(txt(path.getFileName().toString(),"strong"),gap(),btn("▶","recent",()->{c.openGrid(path);open("Grid");})));
+        }
+        if(grid.recent.isEmpty())
         for(var s:List.of(Scenario.G0,Scenario.G1,Scenario.G5)){
             samples.getChildren().add(row(txt(s.toString(),"strong"),gap(),
                 btn("▶","sample"+s.name(),()->{grid.load(s);open("Grid");})));
         }
-        var focus=card(txt("Quick start","heading"),row(new VBox(10,txt("Critical Care","heading"),
+        var focus=card(txt("Current mission","heading"),row(new VBox(10,txt("Critical Care","heading"),
                 txt("Restore hospital H1 after T2 fails.","hint"),
                 btn("Open G1  →","care",()->{grid.load(Scenario.G1);open("Grid");})),gap(),art(3,170)));
         samples.setPrefWidth(470);focus.setPrefWidth(470);

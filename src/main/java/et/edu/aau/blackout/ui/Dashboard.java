@@ -25,7 +25,7 @@ final class Dashboard extends BorderPane {
     final CityView city;
     final StackPane viewport=new StackPane();
     final ComboBox<String> mode=new ComboBox<>();
-    private final ResultsPane results;
+    final ResultsPane results;
     private final ComboBox<String> elements = new ComboBox<>();
     private final ComboBox<Scenario> presets = new ComboBox<>();
     private final Button fail, restore;
@@ -74,6 +74,7 @@ final class Dashboard extends BorderPane {
         var flow=new javafx.animation.Timeline(new javafx.animation.KeyFrame(javafx.util.Duration.millis(50),e->canvas.pulse(System.nanoTime()/1e9)));
         flow.setCycleCount(-1);
         sceneProperty().addListener((o,a,b)->{if(b==null){tick.pause();flow.stop();}else{tick.play();flow.play();}});
+        timer.visibleProperty().bind(timer.textProperty().isNotEmpty());timer.managedProperty().bind(timer.visibleProperty());
         var bar=Kit.row(play,hourText,Kit.grow(hour),timer,cascade,motion);
         bar.getStyleClass().add("strip");return bar;
     }
@@ -93,6 +94,9 @@ final class Dashboard extends BorderPane {
         mode.getItems().addAll("Schematic","City","Split"); mode.setId("mode");mode.setValue("Schematic");
         mode.setOnAction(e->view(mode.getValue()));view("Schematic");
         canvas.switchTie=controller::switchTie;
+        var tieItem=new MenuItem("Switch selected tie");
+        tieItem.setOnAction(e->{if(controller.current().selected()!=null)controller.switchTie(controller.current().selected());});
+        views.getItems().add(tieItem);
         alarm.getStyleClass().add("danger");alarm.setId("hospital");
         alarm.setMaxWidth(Double.MAX_VALUE);alarm.managedProperty().bind(alarm.visibleProperty());
         results = new ResultsPane(controller);
@@ -114,15 +118,19 @@ final class Dashboard extends BorderPane {
         diagram.getStyleClass().add("card");
         VBox.setVgrow(viewport, Priority.ALWAYS);
         HBox.setHgrow(diagram, Priority.ALWAYS);
-        var middle = new HBox(1, controls(), diagram, inspector());
+        var controlPane=Kit.scroll(controls());controlPane.setMinWidth(186);controlPane.setMaxWidth(186);
+        controlPane.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
+        var inspectPane=Kit.scroll(inspector());inspectPane.setMinWidth(180);inspectPane.setMaxWidth(180);
+        inspectPane.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
+        var middle = new HBox(1,controlPane,diagram,inspectPane);
         VBox.setVgrow(middle, Priority.ALWAYS);
         var content = new VBox(6, metrics(),mission,alarm, middle,timeline(),results);
         content.setPadding(new Insets(9, 9, 4, 9));
-        results.prefHeightProperty().bind(heightProperty().multiply(.214));
+        results.prefHeightProperty().bind(heightProperty().multiply(.19));
         setCenter(content);
-        var limits = label(ReportService.LIMITS, "limits");
+        var limits = label(ReportService.NOTICE, "limits");
         limits.setWrapText(true);
-        var footer = new VBox(3, status, limits);
+        var footer = Kit.row(status,Kit.gap(),limits);
         footer.setPadding(new Insets(0, 18, 8, 18));
         setBottom(footer);
         controller.property().addListener((obs, previous, next) -> render());
@@ -242,7 +250,7 @@ final class Dashboard extends BorderPane {
         });
         var scanRow = new HBox(12, scan, heat);
         scanRow.setAlignment(Pos.CENTER_LEFT);
-        var controls = new VBox(7,label("FAULT INJECTION","caption"),elements,buttons,new Separator(),
+        var controls = new VBox(5,label("FAULT INJECTION","caption"),elements,buttons,new Separator(),
                 label("RECOVERY ENGINE","caption"),new HBox(5,recover,apply),compare,new Separator(),
                 multiplier,demand,scanRow,Kit.wide(comparePage));
         controls.setPrefWidth(184);controls.setMinWidth(184);controls.setMaxWidth(184);
@@ -278,7 +286,7 @@ final class Dashboard extends BorderPane {
     }
 
     private HBox legend() {
-        var key = new HBox(10);
+        var key = new HBox(7);
         key.getStyleClass().add("legend");
         key.setAlignment(Pos.CENTER);
         String[] names = {"●  Energized", "●  No power", "▲  Overload", "×  Failed", "– –  Open tie", "━━  Proposed"};
@@ -287,6 +295,8 @@ final class Dashboard extends BorderPane {
             text.getStyleClass().add("cue" + i);
             key.getChildren().add(text);
         }
+        key.getChildren().addAll(Kit.btn("−","zoomOut",()->canvas.zoom(.85)),Kit.btn("+","zoomIn",()->canvas.zoom(1.15)),
+            Kit.btn("Fit","fit",()->canvas.zoom(0)));
         return key;
     }
 
@@ -294,6 +304,7 @@ final class Dashboard extends BorderPane {
         var state = controller.current();
         var r = controller.display();
         var k = r.kpis();
+        play.setDisable(controller.comparing());hour.setDisable(controller.comparing());
         mission.setVisible(controller.mission()!=null);goal.setText(controller.challenge());
         if(lastGrid!=controller.grid()){stopClock();lastGrid=controller.grid();}
         clock.reconcile(state.result());
@@ -367,6 +378,7 @@ final class Dashboard extends BorderPane {
         status.setText(state.message());
     }
 
+    final List<java.nio.file.Path> recent=new ArrayList<>();
     void json(boolean save) {
         var chooser = new FileChooser();
         chooser.setTitle(save ? "Save grid" : "Open grid");
@@ -375,6 +387,7 @@ final class Dashboard extends BorderPane {
         var file = save ? chooser.showSaveDialog(owner) : chooser.showOpenDialog(owner);
         if (file == null) return;
         boolean ok = save ? controller.saveGrid(file.toPath()) : controller.openGrid(file.toPath());
+        if(ok){recent.remove(file.toPath());recent.addFirst(file.toPath());}
         if (!ok) {
             var alert = new Alert(Alert.AlertType.ERROR, controller.current().message());
             alert.initOwner(owner);

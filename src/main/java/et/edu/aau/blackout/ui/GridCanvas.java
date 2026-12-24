@@ -30,6 +30,15 @@ final class GridCanvas extends Region {
     }
     Consumer<String> switchTie;
     boolean animate=true;
+    private double zoom=1,panX,panY,anchorX,anchorY;
+    void zoom(double factor){
+        zoom=factor==0?1:Math.clamp(zoom*factor,.75,3.5);
+        if(factor==0){panX=0;panY=0;}
+        paint();
+    }
+    private Point2D model(double x,double y){
+        return new Point2D((x-getWidth()/2-panX)/zoom+getWidth()/2,(y-getHeight()/2-panY)/zoom+getHeight()/2);
+    }
     private double phase;
     private Set<String> trace=Set.of();
     private String hovered;
@@ -47,6 +56,14 @@ final class GridCanvas extends Region {
         setPrefSize(1000, 440);
         tip.setShowDelay(javafx.util.Duration.millis(250));
         javafx.scene.control.Tooltip.install(canvas, tip);
+        canvas.setOnScroll(e->{zoom(e.getDeltaY()>0?1.1:.91);e.consume();});
+        canvas.setOnMousePressed(e->{anchorX=e.getX();anchorY=e.getY();});
+        canvas.setOnMouseDragged(e->{
+            if(e.isSecondaryButtonDown()||e.isMiddleButtonDown()){
+                panX+=e.getX()-anchorX;panY+=e.getY()-anchorY;
+                anchorX=e.getX();anchorY=e.getY();paint();e.consume();
+            }
+        });
         canvas.setOnMouseMoved(e -> {
             String id = hit(e.getX(), e.getY());
             if(!Objects.equals(id,hovered)){
@@ -70,6 +87,7 @@ final class GridCanvas extends Region {
         });
         canvas.setOnMouseExited(e->{hovered=null;trace=Set.of();paint();});
         canvas.setOnMouseClicked(e -> {
+            if(!e.isStillSincePress()||e.getButton()!=javafx.scene.input.MouseButton.PRIMARY)return;
             String id=hit(e.getX(), e.getY());onSelect.accept(id);
             if(id!=null && switchTie!=null && grid.lines().containsKey(id)&&!grid.line(id).initiallyClosed())
                 switchTie.accept(id);
@@ -99,12 +117,18 @@ final class GridCanvas extends Region {
     }
 
         Point2D coordinates(double x,double y){
+        var location=model(x,y);x=location.getX();y=location.getY();
         return new Point2D(Math.clamp(x/sx,60,1040),Math.clamp((y-8)/sy+28,80,500));
     }
 
     String hit(double x, double y) {
-        var p = new Point2D(x, y);
-        for (String id : grid.nodes().keySet()) if (point(id).distance(p) <= (grid.node(id) instanceof ConsumerArea?23:32)) return id;
+        var p = model(x,y);
+        for(String id:grid.nodes().keySet()){
+            var d=point(id).subtract(p);boolean small=grid.node(id) instanceof ConsumerArea;
+            double scale=getWidth()<580?Math.max(.43,getWidth()/610):1;
+            double w=small?Math.clamp(59*sx,31,49):Math.clamp(140*sx,84,121);
+            if(Math.abs(d.getX())<=w*scale/2+1 && Math.abs(d.getY())<=(small?28:22)*scale)return id;
+        }
         double best = 7;
         String found = null;
         for (var edge : grid.lines().values()) {
@@ -136,6 +160,8 @@ final class GridCanvas extends Region {
         g.setFill(Color.web(dark ? "#202834" : "#E2EBF1"));
         for (int x = 12; x < getWidth(); x += 22)
             for (int y = 12; y < getHeight(); y += 22) g.fillOval(x, y, 1.5, 1.5);
+        g.save();
+        g.translate(getWidth()/2+panX,getHeight()/2+panY);g.scale(zoom,zoom);g.translate(-getWidth()/2,-getHeight()/2);
         g.setLineCap(StrokeLineCap.ROUND);
         g.setTextAlign(TextAlignment.CENTER);
         for (var entry : heat.entrySet()) {
@@ -173,13 +199,13 @@ final class GridCanvas extends Region {
             g.setLineDashes();g.setLineDashOffset(0);
             var p = point(route.consumerId());
             if(preview!=null)badge(g,p.getX(),p.getY()+39,"was off",Color.web("#b45763"));
-            badge(g, p.getX(), p.getY() - radius - 19, Integer.toString(++index), ROUTE);
+            badge(g, p.getX(), p.getY() - 39, Integer.toString(++index), ROUTE);
         }
         for (var node : grid.nodes().values()){
             g.setGlobalAlpha(trace.isEmpty()||trace.contains(node.id())?1:.3);
             drawNode(g,node);
         }
-        g.setGlobalAlpha(1);
+        g.restore();
     }
 
     private void wire(GraphicsContext g, PowerLine line) {

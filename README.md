@@ -1,18 +1,16 @@
-# BLACKOUT 1.0
+# BLACKOUT 2.0 · JavaFX preview
 
-[![Java verification](https://github.com/NyxKepler/Project-BLACKOUT/actions/workflows/verify.yml/badge.svg)](https://github.com/NyxKepler/Project-BLACKOUT/actions/workflows/verify.yml)
+[![Java verification](https://github.com/NyxKepler/Project-BLACKOUT/actions/workflows/verify.yml/badge.svg?branch=feature%2Fblackout-2.0)](https://github.com/NyxKepler/Project-BLACKOUT/actions/workflows/verify.yml)
 
-BLACKOUT is a desktop teaching simulator for network connectivity, failures and capacity. The sample contains 2 sources, 4 transformers, 12 consumer areas and 23 lines, including 7 normally open ties.
+This branch adds the Home, Grid, Builder, Compare, Training, Reports and Presenter screens. The [1.0 release](https://github.com/NyxKepler/Project-BLACKOUT/releases/tag/v1.0) remains separate. The PDF, slides and earlier verification notes under docs describe 1.0.
 
-**Teaching simulator, not for real grid operation.** This graph model does not calculate electrical load flow, voltage, current or frequency. It offers no operational or safety advice. Recovery uses a priority-first greedy heuristic. It cannot guarantee the global optimum.
+**Educational graph simulation only.** Allocated kW and directional markers describe chosen supply routes. The simulator omits real electrical power flow, voltage, frequency, protection settings and physical timing. Never use it to operate a grid.
 
-## Run on Windows x64
+## Run this preview
 
-Download the [Windows release](https://github.com/NyxKepler/Project-BLACKOUT/releases/tag/v1.0), extract the entire ZIP and open **BLACKOUT.exe** inside the BLACKOUT folder. Keep the runtime and app folders together. No IDE or separate Java installation is required.
+On Windows x64 extract the entire portable ZIP, keep its folders together and open BLACKOUT.exe. For a source build use JDK 21 or newer, then run `mvn clean verify` and `mvn javafx:run`. No account is required. The current sample includes 2 sources, 4 transformers, 12 areas and 23 lines including 7 ties.
 
-[Illustrated guide](docs/BLACKOUT-guide.pdf) · [Slides](docs/BLACKOUT-demo.pptx) · [Five-minute demo](docs/demo.md) · [Sample grid](examples/AAU-grid.json) · [G1 report](docs/G1.txt)
-
-![Recovery preview for the T2 failure](docs/recovery.png)
+[2.0 walkthrough and limitations](docs/preview-2.md) · [Sample grid](examples/AAU-grid.json)
 
 ## First experiment
 
@@ -22,7 +20,7 @@ Download the [Windows release](https://github.com/NyxKepler/Project-BLACKOUT/rel
 4. Compare with **Show before**, return to **Show current**, or use **Ctrl+Z** and **Ctrl+Y** to undo and redo. A later fault invalidates the previous proposal.
 5. Try **G2** for a hypothetical load-shedding advisory, **G5** for overloads and **G0** for the 41-case N−1 ranking. The **Heat** overlay shows higher residual weighted demand in red.
 
-Select any node or line with the mouse or list. Use **F** to fail and **R** to restore only the selected element. Open **Inspector** to see connections. Change demand with the 0.8–1.5 slider. Use **File** to save or open JSON. The file contains the topology and current simulated state. Undo history, theme and scans are session-only.
+Select any node or line with the mouse or list. Use **F** to fail and **R** to restore only the selected element. Open **Inspector** to see connections. Change demand with the 0.8–1.5 slider. Use **File** to save or open JSON. The file contains the topology and current simulated state. Undo history, mission progress, recent files, theme and scans are session-only. Save an event log from Reports to replay the simulation later.
 
 ## Build from source
 
