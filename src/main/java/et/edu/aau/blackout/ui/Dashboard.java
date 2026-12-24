@@ -37,6 +37,44 @@ final class Dashboard extends BorderPane {
     private final ProgressBar gauge = new ProgressBar();
     private final Label multiplier = label("", "caption"), score = label("", "strong");
     private final CheckBox heat = new CheckBox("Heat");
+    final CheckBox cascade=new CheckBox("Cascade trip  (3 s)");
+    final CheckBox motion=new CheckBox("Animate supply");
+    final et.edu.aau.blackout.simulation.Dynamics clock=new et.edu.aau.blackout.simulation.Dynamics();
+    private final Slider hour=new Slider(0,23,9);
+    private final Label hourText=label("09:00","strong"), timer=label("","danger");
+    private final Button alarm=new Button();
+    private final ToggleButton play=new ToggleButton("▶  Play");
+    private int seconds;
+    private PowerGrid lastGrid;
+    private HBox timeline(){
+        play.setId("play");hour.setId("hour");cascade.setId("cascade");
+        motion.setSelected(true);motion.setOnAction(e->canvas.animate=motion.isSelected());
+        play.setOnAction(e->{seconds=0;play.setText(play.isSelected()?"Ⅱ  Pause":"▶  Play");if(play.isSelected())setHour();});
+        hour.setBlockIncrement(1);hour.setSnapToTicks(true);hour.setMajorTickUnit(1);hour.setMinorTickCount(0);
+        hour.valueProperty().addListener((o,a,b)->{if(!hour.isValueChanging())setHour();});
+        hour.valueChangingProperty().addListener((o,a,b)->{if(!b)setHour();});
+        cascade.setOnAction(e->{clock.reset();timer.setText("");});
+        var tick=new javafx.animation.Timeline(new javafx.animation.KeyFrame(javafx.util.Duration.seconds(1),e->{
+            if(!active||controller.comparing())return;
+            if(cascade.isSelected())controller.step(clock);
+            timer.setText(clock.remaining().isEmpty()?"":"Trip in seconds   "+clock.remaining());
+            if(play.isSelected()&&++seconds>=5){
+                seconds=0;
+                if(hour.getValue()>=23)play.fire();else hour.setValue(hour.getValue()+1);
+            }
+        }));
+        tick.setCycleCount(-1);
+        var flow=new javafx.animation.Timeline(new javafx.animation.KeyFrame(javafx.util.Duration.millis(50),e->canvas.pulse(System.nanoTime()/1e9)));
+        flow.setCycleCount(-1);
+        sceneProperty().addListener((o,a,b)->{if(b==null){tick.pause();flow.stop();}else{tick.play();flow.play();}});
+        var bar=Kit.row(play,hourText,Kit.grow(hour),timer,cascade,motion);
+        bar.getStyleClass().add("strip");return bar;
+    }
+    void setHour(){
+        int h=(int)Math.round(hour.getValue());
+        hourText.setText(Kit.fmt("%02d:00",h));controller.scale(et.edu.aau.blackout.simulation.Dynamics.factor(h));
+    }
+    void stopClock(){clock.reset();timer.setText("");if(play.isSelected())play.fire();}
     private Task<List<ContingencyAnalyzer.Impact>> running;
 
     Dashboard(AppController controller, Stage owner) {
@@ -44,6 +82,9 @@ final class Dashboard extends BorderPane {
         this.controller = controller;
         canvas = new GridCanvas(controller.grid(), controller::select);
         canvas.setId("grid");
+        canvas.switchTie=controller::switchTie;
+        alarm.getStyleClass().add("danger");alarm.setId("hospital");
+        alarm.setMaxWidth(Double.MAX_VALUE);alarm.managedProperty().bind(alarm.visibleProperty());
         results = new ResultsPane(controller);
         fail = button("Fail", "fail", () -> change(true));
         restore = button("Restore", "restore", () -> change(false));
@@ -61,7 +102,7 @@ final class Dashboard extends BorderPane {
         HBox.setHgrow(diagram, Priority.ALWAYS);
         var middle = new HBox(1, controls(), diagram, inspector());
         VBox.setVgrow(middle, Priority.ALWAYS);
-        var content = new VBox(6, metrics(), middle, results);
+        var content = new VBox(6, metrics(),alarm, middle,timeline(),results);
         content.setPadding(new Insets(9, 9, 4, 9));
         results.prefHeightProperty().bind(heightProperty().multiply(.214));
         setCenter(content);
@@ -230,6 +271,14 @@ final class Dashboard extends BorderPane {
         var state = controller.current();
         var r = controller.display();
         var k = r.kpis();
+        if(lastGrid!=controller.grid()){stopClock();lastGrid=controller.grid();}
+        clock.reconcile(state.result());
+        if(clock.remaining().isEmpty())timer.setText("");
+        var critical=controller.grid().ofType(ConsumerArea.class).stream().filter(a->a.priority()==1 &&
+                a.category()==ConsumerCategory.HOSPITAL&&state.result().affected().contains(a.id())).map(ConsumerArea::id).toList();
+        alarm.setVisible(!critical.isEmpty());alarm.setText("⚠   P1 hospital offline     "+String.join(", ",critical)+"     ·     Locate  →");
+        alarm.setOnAction(e->{if(!critical.isEmpty())controller.select(critical.getFirst());});
+        canvas.preview(controller.comparing()&&r==controller.projection()&&!r.recoveryRequested()?state.result():null);
         syncing = true;
         if (drawn != controller.grid()) {
             drawn = controller.grid();
@@ -345,12 +394,13 @@ final class Dashboard extends BorderPane {
     }
 
     private void recover() {
+        if(play.isSelected())play.fire();
         controller.recover();
         results.show(3);
     }
 
     void load(Scenario s) {
-        controller.load(s);
+        stopClock();controller.load(s);
         presets.setValue(s);
         var r = controller.current().result();
         results.show(r.kpis().overloads() > 0 ? 1 : r.affected().isEmpty() ? 0 : 2);

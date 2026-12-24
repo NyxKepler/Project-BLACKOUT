@@ -172,6 +172,25 @@ public final class AppController {
                 s.preset() + (s.preset().state(grid).equals(s.result().basedOn()) ? "" : " (modified)");
     }
 
+    public void switchTie(String id) {
+        if(comparing() || !grid.lines().containsKey(id) || grid.line(id).initiallyClosed())return;
+        var s=current().result().basedOn();
+        if(s.failed().contains(id)){message("Restore the failed tie first.");return;}
+        boolean close=s.open().contains(id);
+        transition(grid,close?s.withClosed(id):s.withOpen(id),current().preset(),id,
+                (close?"Manual close ":"Manual open ")+id,true);
+    }
+
+    public void step(Dynamics clock){
+        var old=current().result();
+        var next=clock.tick(grid,old);
+        if(next!=old.basedOn()){
+            var ids=new TreeSet<>(next.failed());ids.removeAll(old.basedOn().failed());
+            var ties=new TreeSet<>(old.basedOn().open());ties.removeAll(next.open());
+            transition(grid,next,current().preset(),null,"Trip "+ids+" · emergency transfer "+ties,true);
+        }
+    }
+
     public void scale(double value) {
         InvalidGridException.require(value >= .8 && value <= 1.5, "Scale must be 0.8 to 1.5.");
         var s = current();

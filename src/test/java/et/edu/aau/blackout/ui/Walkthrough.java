@@ -69,6 +69,7 @@ public final class Walkthrough extends Application {
                 check(c.affected().getFirst().id().equals("H1"));
                 press(scene, KeyCode.SPACE);
                 check(c.current().result().plan().size() == 3);
+                check(scene.lookup("#hospital").isVisible());
                 capture(scene, "-g1");
                 var file = Files.createTempFile("blackout-walkthrough", ".txt");
                 check(c.export(Optional.of(file)));
@@ -130,6 +131,9 @@ public final class Walkthrough extends Application {
                 capture(scene, "-inspect");
                 ((Button) scene.lookup("#tab6")).fire();
                 check(!c.events().isEmpty());
+                ((Slider)scene.lookup("#hour")).setValue(19);
+                check(c.display().basedOn().demandScale()==1.36);
+                ((CheckBox)scene.lookup("#cascade")).fire();
                 System.out.println("PASS: compare, apply, undo/redo, scale, advice, heat, dark, inspector, log");
                 System.out.println("PASS: line hit, F, R, scenario load, Space, plan, export, restore, reset, overloads");
             } catch (Throwable ex) {

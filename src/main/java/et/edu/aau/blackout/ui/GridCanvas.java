@@ -28,6 +28,14 @@ final class GridCanvas extends Region {
         long max = impacts.stream().mapToLong(i -> i.weightedKw()).max().orElse(0);
         if (max > 0) for (var i : impacts) heat.put(i.id(), (double) i.weightedKw() / max);
     }
+    Consumer<String> switchTie;
+    boolean animate=true;
+    private double phase;
+    private Set<String> trace=Set.of();
+    private String hovered;
+    private AnalysisResult preview;
+    void preview(AnalysisResult plan){preview=plan;}
+    void pulse(double time){phase=time; if(animate&&isVisible()&&getScene()!=null)paint();}
     private AnalysisResult result;
     private String selected;
     private double sx, sy, radius;
@@ -41,6 +49,12 @@ final class GridCanvas extends Region {
         javafx.scene.control.Tooltip.install(canvas, tip);
         canvas.setOnMouseMoved(e -> {
             String id = hit(e.getX(), e.getY());
+            if(!Objects.equals(id,hovered)){
+                hovered=id;
+                trace=id!=null&&result.affected().contains(id)?
+                        et.edu.aau.blackout.simulation.Dynamics.faultPath(grid,result.basedOn(),id):Set.of();
+                paint();
+            }
             canvas.setCursor(id == null ? javafx.scene.Cursor.DEFAULT : javafx.scene.Cursor.HAND);
             if (id == null) {
                 tip.hide();
@@ -54,10 +68,16 @@ final class GridCanvas extends Region {
                         Units.formatMw(result.allocation().load(id)) + " / " + Units.formatMw(line.capacityKw()));
             }
         });
-        canvas.setOnMouseClicked(e -> onSelect.accept(hit(e.getX(), e.getY())));
+        canvas.setOnMouseExited(e->{hovered=null;trace=Set.of();paint();});
+        canvas.setOnMouseClicked(e -> {
+            String id=hit(e.getX(), e.getY());onSelect.accept(id);
+            if(id!=null && switchTie!=null && grid.lines().containsKey(id)&&!grid.line(id).initiallyClosed())
+                switchTie.accept(id);
+        });
     }
 
     void show(AnalysisResult analysis, String selection) {
+        if(result!=analysis){trace=Set.of();hovered=null;}
         result = analysis;
         selected = selection;
         paint();
@@ -132,10 +152,13 @@ final class GridCanvas extends Region {
                 curve(g,a,b);
             }
         }
-        for (var edge : grid.lines().values()) wire(g, edge);
+        for (var edge : grid.lines().values()){
+            g.setGlobalAlpha(trace.isEmpty()||trace.contains(edge.id())?1:.17);wire(g,edge);
+        }
+        g.setGlobalAlpha(1);
         int index = 0;
-        for (var route : result.plan()) {
-            g.setStroke(ROUTE);
+        for (var route : (preview==null?result:preview).plan()) {
+            g.setStroke(Color.web("#22bfea"));g.setLineDashes(8,6); g.setLineDashOffset(animate?-phase*25:0);
             g.setLineWidth(4);
             for (String id : route.lineIds()) {
                 var edge = grid.line(id);
@@ -143,10 +166,16 @@ final class GridCanvas extends Region {
                 var b = point(edge.to());
                 curve(g,a,b);
             }
+            g.setLineDashes();g.setLineDashOffset(0);
             var p = point(route.consumerId());
+            if(preview!=null)badge(g,p.getX(),p.getY()+39,"was off",Color.web("#b45763"));
             badge(g, p.getX(), p.getY() - radius - 19, Integer.toString(++index), ROUTE);
         }
-        for (var node : grid.nodes().values()) drawNode(g, node);
+        for (var node : grid.nodes().values()){
+            g.setGlobalAlpha(trace.isEmpty()||trace.contains(node.id())?1:.3);
+            drawNode(g,node);
+        }
+        g.setGlobalAlpha(1);
     }
 
     private void wire(GraphicsContext g, PowerLine line) {
@@ -166,10 +195,21 @@ final class GridCanvas extends Region {
                 open ? Color.web("#9DABBB") : result.allocation().flow().containsKey(line.id()) ? WIRE : OFF);
         boolean overloaded = result.allocation().load(line.id()) > line.capacityKw();
         if (overloaded) g.setStroke(OVER);
+        if(trace.contains(line.id()))g.setStroke(Color.web("#ff6862"));
         g.setLineWidth(overloaded ? 4 : open ? 1.5 : 2.4);
         if (open || failed) g.setLineDashes(failed ? 2 : 6, 6);
         curve(g,a,b);
         g.setLineDashes();
+        if(animate&&!open&&result.allocation().load(line.id())>0){
+            for(var route:result.allocation().paths().values()){
+                int k=route.lineIds().indexOf(line.id()); if(k<0)continue;
+                boolean reverse=route.nodeIds().get(k).equals(line.from());
+                double t=phase*(.25+.045*result.allocation().load(line.id())/1000)%1;
+                var dot=along(a,b,reverse?1-t:t);
+                g.setFill(dark?Color.web("#68ffce"):Color.web("#009979"));
+                g.fillOval(dot.getX()-2.6,dot.getY()-2.6,5.2,5.2);break;
+            }
+        }
         if (failed || chosen || overloaded) {
             var p = a.midpoint(b);
             badge(g, p.getX(), p.getY(), failed ? "× " + line.id() : overloaded ? line.id() + " overload" : line.id(), INK);
