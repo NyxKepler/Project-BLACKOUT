@@ -2,13 +2,10 @@ package et.edu.aau.blackout.application;
 
 import et.edu.aau.blackout.services.ReportService;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
-import java.nio.file.*;
-import java.util.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 class ControllerTest {
-    @Test void recoveryPreviewAndFreshExport(@TempDir Path temp) throws Exception {
+    @Test void recoveryPreviewAndFreshExport() {
         var c = new AppController();
         assertFalse(c.changed());
         assertFalse(c.current().canFail());
@@ -25,29 +22,18 @@ class ControllerTest {
         c.recover();
         assertEquals(before, c.current().result().basedOn());
         assertTrue(c.effect(c.current().result().plan().getLast()).contains("10.5 MW / 10.5 MW"));
-        var file = temp.resolve("power.txt");
-        assertTrue(c.export(Optional.of(file)));
-        String text = Files.readString(file);
-        for (String part : List.of("1. Close TL1", "3. Close TL3", "Projected T3   10.5 MW / 10.5 MW", "H1 → T3 → S2", "TRANSFORMER_CAPACITY",
-                ReportService.LIMITS, ReportService.GREEDY, "T3 has 1.0 MW spare")) assertTrue(text.contains(part), part);
+        String csv = ReportService.csv(c.grid(), c.display());
+        assertEquals(13, csv.lines().count());
+        assertTrue(csv.contains("\"H1\",\"Hospital H1\",1,3000,0,3000,Offline"));
         c.restore();
         assertFalse(c.changed());
-        assertTrue(c.export(Optional.of(file)));
-        assertFalse(Files.readString(file).contains("Close TL1"));
-        assertTrue(Files.readString(file).contains("21.5 MW"));
-        assertFalse(c.export(Optional.empty()));
-        assertFalse(c.export(Optional.of(temp)));
-        assertTrue(c.current().message().contains("writable file"));
-        c.load(Scenario.G6);
-        c.recover();
-        assertTrue(c.report().contains("No feasible switching steps"));
-        c.load(Scenario.G0);
-        c.recover();
-        assertTrue(c.report().contains("UNRESTORABLE"));
+        String after = ReportService.csv(c.grid(), c.display());
+        assertFalse(after.contains("Offline"));
+        assertTrue(after.contains("3000,3000,0,Powered"));
         for (var scenario : Scenario.values()) {
             c.load(scenario);
             assertSame(scenario, c.property().get().preset());
-            assertTrue(c.report().contains(scenario.toString()));
+            assertEquals(13, ReportService.csv(c.grid(), c.display()).lines().count());
         }
     }
 }

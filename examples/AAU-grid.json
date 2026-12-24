@@ -1,0 +1,374 @@
+{
+  "version": 1,
+  "nodes": [
+    {
+      "id": "H1",
+      "name": "Hospital H1",
+      "x": 325.0,
+      "y": 490.0,
+      "type": "CONSUMER",
+      "kw": 3000,
+      "priority": 1,
+      "category": "HOSPITAL"
+    },
+    {
+      "id": "H2",
+      "name": "Hospital H2",
+      "x": 235.0,
+      "y": 490.0,
+      "type": "CONSUMER",
+      "kw": 2500,
+      "priority": 1,
+      "category": "HOSPITAL"
+    },
+    {
+      "id": "I1",
+      "name": "Industry I1",
+      "x": 865.0,
+      "y": 490.0,
+      "type": "CONSUMER",
+      "kw": 2500,
+      "priority": 4,
+      "category": "INDUSTRIAL"
+    },
+    {
+      "id": "I2",
+      "name": "Industry I2",
+      "x": 1045.0,
+      "y": 490.0,
+      "type": "CONSUMER",
+      "kw": 2000,
+      "priority": 4,
+      "category": "INDUSTRIAL"
+    },
+    {
+      "id": "R1",
+      "name": "Residential R1",
+      "x": 55.0,
+      "y": 490.0,
+      "type": "CONSUMER",
+      "kw": 2000,
+      "priority": 5,
+      "category": "RESIDENTIAL"
+    },
+    {
+      "id": "R2",
+      "name": "Residential R2",
+      "x": 955.0,
+      "y": 490.0,
+      "type": "CONSUMER",
+      "kw": 1800,
+      "priority": 5,
+      "category": "RESIDENTIAL"
+    },
+    {
+      "id": "R3",
+      "name": "Residential R3",
+      "x": 505.0,
+      "y": 490.0,
+      "type": "CONSUMER",
+      "kw": 1000,
+      "priority": 5,
+      "category": "RESIDENTIAL"
+    },
+    {
+      "id": "R4",
+      "name": "Residential R4",
+      "x": 595.0,
+      "y": 490.0,
+      "type": "CONSUMER",
+      "kw": 1200,
+      "priority": 5,
+      "category": "RESIDENTIAL"
+    },
+    {
+      "id": "S1",
+      "name": "West station",
+      "x": 265.0,
+      "y": 72.0,
+      "type": "SOURCE",
+      "kw": 20000,
+      "primary": true
+    },
+    {
+      "id": "S2",
+      "name": "East station",
+      "x": 835.0,
+      "y": 72.0,
+      "type": "SOURCE",
+      "kw": 20000,
+      "primary": false
+    },
+    {
+      "id": "SC1",
+      "name": "School SC1",
+      "x": 145.0,
+      "y": 490.0,
+      "type": "CONSUMER",
+      "kw": 1500,
+      "priority": 3,
+      "category": "SCHOOL"
+    },
+    {
+      "id": "SC2",
+      "name": "School SC2",
+      "x": 775.0,
+      "y": 490.0,
+      "type": "CONSUMER",
+      "kw": 1000,
+      "priority": 3,
+      "category": "SCHOOL"
+    },
+    {
+      "id": "T1",
+      "name": "Transformer 1",
+      "x": 135.0,
+      "y": 251.0,
+      "type": "TRANSFORMER",
+      "kw": 8000
+    },
+    {
+      "id": "T2",
+      "name": "Transformer 2",
+      "x": 450.0,
+      "y": 251.0,
+      "type": "TRANSFORMER",
+      "kw": 8000
+    },
+    {
+      "id": "T3",
+      "name": "Transformer 3",
+      "x": 765.0,
+      "y": 251.0,
+      "type": "TRANSFORMER",
+      "kw": 10500
+    },
+    {
+      "id": "T4",
+      "name": "Transformer 4",
+      "x": 1000.0,
+      "y": 251.0,
+      "type": "TRANSFORMER",
+      "kw": 6000
+    },
+    {
+      "id": "W1",
+      "name": "Water pump W1",
+      "x": 415.0,
+      "y": 490.0,
+      "type": "CONSUMER",
+      "kw": 1500,
+      "priority": 2,
+      "category": "WATER_PUMP"
+    },
+    {
+      "id": "W2",
+      "name": "Water pump W2",
+      "x": 685.0,
+      "y": 490.0,
+      "type": "CONSUMER",
+      "kw": 1500,
+      "priority": 2,
+      "category": "WATER_PUMP"
+    }
+  ],
+  "lines": [
+    {
+      "id": "S1-T1",
+      "from": "S1",
+      "to": "T1",
+      "lengthKm": 1.0,
+      "capacityKw": 12000,
+      "initiallyClosed": true
+    },
+    {
+      "id": "S1-T2",
+      "from": "S1",
+      "to": "T2",
+      "lengthKm": 1.25,
+      "capacityKw": 12000,
+      "initiallyClosed": true
+    },
+    {
+      "id": "S2-T3",
+      "from": "S2",
+      "to": "T3",
+      "lengthKm": 1.5,
+      "capacityKw": 12000,
+      "initiallyClosed": true
+    },
+    {
+      "id": "S2-T4",
+      "from": "S2",
+      "to": "T4",
+      "lengthKm": 1.75,
+      "capacityKw": 12000,
+      "initiallyClosed": true
+    },
+    {
+      "id": "T1-H2",
+      "from": "T1",
+      "to": "H2",
+      "lengthKm": 0.9,
+      "capacityKw": 6000,
+      "initiallyClosed": true
+    },
+    {
+      "id": "T1-R1",
+      "from": "T1",
+      "to": "R1",
+      "lengthKm": 0.5,
+      "capacityKw": 6000,
+      "initiallyClosed": true
+    },
+    {
+      "id": "T1-SC1",
+      "from": "T1",
+      "to": "SC1",
+      "lengthKm": 0.7,
+      "capacityKw": 6000,
+      "initiallyClosed": true
+    },
+    {
+      "id": "T2-H1",
+      "from": "T2",
+      "to": "H1",
+      "lengthKm": 1.1,
+      "capacityKw": 6000,
+      "initiallyClosed": true
+    },
+    {
+      "id": "T2-R3",
+      "from": "T2",
+      "to": "R3",
+      "lengthKm": 0.7,
+      "capacityKw": 6000,
+      "initiallyClosed": true
+    },
+    {
+      "id": "T2-R4",
+      "from": "T2",
+      "to": "R4",
+      "lengthKm": 0.9,
+      "capacityKw": 6000,
+      "initiallyClosed": true
+    },
+    {
+      "id": "T2-W1",
+      "from": "T2",
+      "to": "W1",
+      "lengthKm": 0.5,
+      "capacityKw": 6000,
+      "initiallyClosed": true
+    },
+    {
+      "id": "T3-I1",
+      "from": "T3",
+      "to": "I1",
+      "lengthKm": 0.7,
+      "capacityKw": 6000,
+      "initiallyClosed": true
+    },
+    {
+      "id": "T3-SC2",
+      "from": "T3",
+      "to": "SC2",
+      "lengthKm": 0.5,
+      "capacityKw": 6000,
+      "initiallyClosed": true
+    },
+    {
+      "id": "T3-W2",
+      "from": "T3",
+      "to": "W2",
+      "lengthKm": 1.1,
+      "capacityKw": 6000,
+      "initiallyClosed": true
+    },
+    {
+      "id": "T4-I2",
+      "from": "T4",
+      "to": "I2",
+      "lengthKm": 1.1,
+      "capacityKw": 6000,
+      "initiallyClosed": true
+    },
+    {
+      "id": "T4-R2",
+      "from": "T4",
+      "to": "R2",
+      "lengthKm": 0.9,
+      "capacityKw": 6000,
+      "initiallyClosed": true
+    },
+    {
+      "id": "TL1",
+      "from": "H1",
+      "to": "T3",
+      "lengthKm": 2.5,
+      "capacityKw": 6000,
+      "initiallyClosed": false
+    },
+    {
+      "id": "TL2",
+      "from": "W1",
+      "to": "T3",
+      "lengthKm": 2.0,
+      "capacityKw": 6000,
+      "initiallyClosed": false
+    },
+    {
+      "id": "TL3",
+      "from": "R3",
+      "to": "T3",
+      "lengthKm": 1.8,
+      "capacityKw": 6000,
+      "initiallyClosed": false
+    },
+    {
+      "id": "TL4",
+      "from": "R4",
+      "to": "T3",
+      "lengthKm": 1.5,
+      "capacityKw": 6000,
+      "initiallyClosed": false
+    },
+    {
+      "id": "TL5",
+      "from": "H2",
+      "to": "T2",
+      "lengthKm": 2.0,
+      "capacityKw": 6000,
+      "initiallyClosed": false
+    },
+    {
+      "id": "TL6",
+      "from": "R2",
+      "to": "T3",
+      "lengthKm": 1.6,
+      "capacityKw": 6000,
+      "initiallyClosed": false
+    },
+    {
+      "id": "TL7",
+      "from": "SC1",
+      "to": "T4",
+      "lengthKm": 4.0,
+      "capacityKw": 6000,
+      "initiallyClosed": false
+    }
+  ],
+  "state": {
+    "failed": [],
+    "open": [
+      "TL1",
+      "TL2",
+      "TL3",
+      "TL4",
+      "TL5",
+      "TL6",
+      "TL7"
+    ],
+    "demandScale": 1.0
+  }
+}

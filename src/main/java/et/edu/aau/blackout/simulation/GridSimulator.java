@@ -39,10 +39,21 @@ public final class GridSimulator {
                 new SourceLoad(s.id(), allocation.load(s.id()), s.capacityKw())).toList();
         int overloads = (int) (loads.stream().filter(TransformerLoad::overloaded).count()
                 + sources.stream().filter(SourceLoad::overloaded).count());
+        overloads += (int) grid.lines().values().stream()
+                .filter(l -> allocation.load(l.id()) > l.capacityKw()).count();
         var kpis = new Kpis(served.size(), affected.size(), supplied, missing, overloads,
                 weighted == 0 ? 100 : 100.0 * powered / weighted);
         return new AnalysisResult(served, affected, allocation.feeders(), loads, sources,
                 List.of(), List.of(), kpis, state, run, allocation, false);
+    }
+
+    /** Analyse the hypothetical post-switch snapshot without committing it. */
+    public AnalysisResult project(PowerGrid grid, AnalysisResult r) {
+        var trial = r.basedOn();
+        for (var route : r.plan()) {
+            for (var line : route.switchesToClose()) trial = trial.withClosed(line);
+        }
+        return analyze(grid, trial, r.runNumber());
     }
 
     /** Preview switch closures without modifying the current network. */

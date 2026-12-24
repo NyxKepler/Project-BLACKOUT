@@ -1,4 +1,4 @@
-BLACKOUT  /  AAU sample grid     2026-12-21T09:49:11     Run 5
+BLACKOUT  /  Grid simulation     2026-12-21T10:24:43     Run 5
 Scenario     G1   Transformer T2
 Failed       T2
 Demand       ×1.0
@@ -13,6 +13,29 @@ T3                 5.0 MW      10.5 MW      47.62%  Energized
 T4                 3.8 MW       6.0 MW      63.33%  Energized
 S1                 6.0 MW      20.0 MW      30.00%  Energized
 S2                 8.8 MW      20.0 MW      44.00%  Energized
+S1-T1              6.0 MW      12.0 MW      50.00%  Energized
+S1-T2              0.0 MW      12.0 MW       0.00%  No power
+S2-T3              5.0 MW      12.0 MW      41.67%  Energized
+S2-T4              3.8 MW      12.0 MW      31.67%  Energized
+T1-H2              2.5 MW       6.0 MW      41.67%  Energized
+T1-R1              2.0 MW       6.0 MW      33.33%  Energized
+T1-SC1             1.5 MW       6.0 MW      25.00%  Energized
+T2-H1              0.0 MW       6.0 MW       0.00%  No power
+T2-R3              0.0 MW       6.0 MW       0.00%  No power
+T2-R4              0.0 MW       6.0 MW       0.00%  No power
+T2-W1              0.0 MW       6.0 MW       0.00%  No power
+T3-I1              2.5 MW       6.0 MW      41.67%  Energized
+T3-SC2             1.0 MW       6.0 MW      16.67%  Energized
+T3-W2              1.5 MW       6.0 MW      25.00%  Energized
+T4-I2              2.0 MW       6.0 MW      33.33%  Energized
+T4-R2              1.8 MW       6.0 MW      30.00%  Energized
+TL1                0.0 MW       6.0 MW       0.00%  Open
+TL2                0.0 MW       6.0 MW       0.00%  Open
+TL3                0.0 MW       6.0 MW       0.00%  Open
+TL4                0.0 MW       6.0 MW       0.00%  Open
+TL5                0.0 MW       6.0 MW       0.00%  Open
+TL6                0.0 MW       6.0 MW       0.00%  Open
+TL7                0.0 MW       6.0 MW       0.00%  Open
 
 AFFECTED AREAS
 H1       P1   Hospital H1                3.0 MW
@@ -35,5 +58,7 @@ UNRESTORABLE
 R4     TRANSFORMER_CAPACITY    T3 has 1.0 MW spare, needs 1.2 MW.
 
 Teaching simulator, not for real grid operation.
-Recovery uses a priority-first greedy heuristic. A large critical load can block two smaller ones. Global optimality is not guaranteed. Line ratings are informational in Core.
+Recovery uses a priority-first greedy heuristic. A large critical load can block two smaller ones. Global optimality is not guaranteed. Planning enforces source, transformer and line ratings.
 BLACKOUT is an educational network-connectivity and capacity simulation. It is not an electrical load-flow tool and does not provide real-world grid switching or operational safety advice.
+
+Resilience now 62.58%   Projected 98.06%

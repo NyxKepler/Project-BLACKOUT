@@ -36,4 +36,22 @@ Local evidence — clean Maven verification passed 58 tests, including 41 indivi
 
 Local evidence — 70 JUnit tests passed, including 1,000 seeded fault combinations. The headed walkthrough passed. See [verification](verification.md) for coverage, environment and remaining independent checks.
 
-Phases 4 and 5 are outside this delivery.
+## 4 · Enhanced controls
+
+- [x] E1 and E2 — preview, apply, reject stale and repeated plans and compare.
+- [x] E9 — undo, redo and inspect the event log.
+- [x] E3 and E4 — background single-fault trials, heat overlay and weighted resilience.
+- [x] E11 and E12 — connection inspector, tooltips, category icons and dark theme.
+- [x] E10 — JSON save and validated import.
+- [x] E5 — enforce line capacity in planning.
+- [x] E6 — display hypothetical load-shedding advice.
+- [x] E7 — scale demand from 0.8 to 1.5.
+
+## 5 · Hardening and delivery
+
+- [x] Run the full suite and 1,000 seeded cases, check malformed input and verify coverage.
+- [x] Package the Windows application with its runtime and exercise the G1 smoke check.
+- [x] Supply screenshots, the user guide, architecture and OOP notes, verification record, slides, demo script, grid and report.
+- [ ] Independent team walkthrough and two timed presenter rehearsals.
+
+The original schedule ends with Phase 5. Final release and handoff serve as the requested sixth checkpoint. Optional stretch ideas remain outside the 1.0 feature set.

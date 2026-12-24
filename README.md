@@ -1,32 +1,30 @@
-# Project-BLACKOUT
+# BLACKOUT
 
-An interactive teaching simulator for network connectivity and capacity. The sample contains two sources, four transformers, twelve consumer areas and twenty-three lines, including seven normally open ties.
+A JavaFX project for a first-year object-oriented programming course. The sample grid has 2 sources, 4 transformers, 12 consumer areas and 23 lines. This classroom model studies connectivity and capacity. It cannot simulate real electrical load flow or guide real switching.
 
-## Run Core
+## Try a fault
 
-Use a Java 21 JDK and Maven 3.9.16 or later. Set `JAVA_HOME` to the JDK directory and run these commands from the repository root.
+1. On **Home**, load **G1**. Transformer T2 is offline, cutting power to four areas.
+2. Click **Recover**. The planner considers the hospital first, then the water pump and the residential areas. It checks capacity before accepting each connection.
+3. Click **Preview after**. T3 reaches its 10.5 MW limit. R4 still needs 1.2 MW and only 1.0 MW was available when it was considered.
+4. Click **Apply plan** to restore 5.5 MW. Eleven areas now have power. Use **Ctrl+Z** to undo.
+5. Open **Live telemetry** on the left to see resilience and unserved demand for the last 50 grid changes.
 
-```sh
-mvn clean verify
-mvn javafx:run
-```
+## Controls
 
-The build pins JavaFX 21.0.6, JUnit 5.11.4 and JaCoCo 0.8.14. Verification checks the engine package boundaries and an 85% line coverage minimum per non-UI package. Open `target/site/jacoco/index.html` for the report.
+- **Grid** lets you select equipment, fail it with F or restore it with R. Click a dashed tie to close it. Space previews priority-first recovery. The manual demand slider scales the whole grid. An optional simulated trip after three overload ticks can transfer demand to other transformers. It pauses outside Grid.
+- **Builder** edits a draft. Add a component, select a line tool and click two nodes. Use Validate and Run to start the edited grid. Save and Open use JSON for the grid itself.
+- **Export** saves the displayed diagram as PNG or a table of consumer demand and supply as CSV. Ctrl+E saves CSV from Grid.
 
-## Try a transformer failure
+## How the classes fit together
 
-1. Select **G1 · Transformer T2** and press **Load**. Four areas lose power. The current supply drops to 14.8 MW.
-2. Press **Recover** or Space. The blue routes show three proposed tie closures. T3 would carry exactly 10.5 MW. R4 needs 1.2 MW when just 1.0 MW remains.
-3. Inspect **Recovery** and **Unrestorable**. Current KPIs stay unchanged during the preview. Export the proposal with **Ctrl+E**.
-4. Select T2 and press **R** to restore it. Use **F** to fail a selected line or node. Several faults can coexist. Each change discards the previous preview and recomputes supply.
-5. Load **G5** to compare overloads on T1 and T2, or **G6** to see how loss of both sources affects every area.
+- `PowerSource`, `Transformer` and `ConsumerArea` implement `GridNode`. A `PowerLine` connects two nodes.
+- `PowerGrid` stores the connections. `GridState` stores failures, open switches and the demand multiplier.
+- `GridSimulator` calculates which areas have power. `RecoveryPlanner` tries the highest priorities first, with larger loads first within a priority. It keeps a proposed change only if it preserves existing routes and respects equipment ratings. This simple rule does not guarantee the most MW restored.
+- `AppController` handles user actions. The JavaFX views share that controller.
 
-The full G0–G6 scenarios are available in the selector. **Reset** returns to G0. Core stops at recovery preview. Applying plans, undo history, N−1 scans and other Phase 4 features are outside this version.
+## Run
 
-## Evidence and design
+For the portable Windows version, extract the entire ZIP and open BLACKOUT.exe. Keep the app and runtime folders together.
 
-[Decisions](docs/decisions.md) · [Phase checkpoints](docs/checkpoints.md) · [Verification](docs/verification.md) · [G1 dashboard](docs/recovery.png) · [Example export](docs/G1.txt)
-
-The UI sends commands through the application controller. The simulator runs graph analysis on immutable state. Only the UI uses JavaFX scene classes. The recovery planner filters candidates by available source and transformer capacity and checks each proposed closure against a fresh allocation.
-
-**Teaching simulator, not for real grid operation.** Recovery is a priority-first greedy heuristic. A large critical load can block smaller ones. Core displays line ratings and enforces transformer and source ratings during planning. BLACKOUT does not calculate voltage, frequency or electrical load flow and provides no operational safety advice.
+For the source project use JDK 21 or newer and Maven. Run `mvn clean verify` then `mvn javafx:run`. On Windows the optional `scripts/walkthrough.ps1` checks the interface after the build. The files under docs record the original 1.0 project and may show previous controls.

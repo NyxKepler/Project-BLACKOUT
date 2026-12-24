@@ -11,7 +11,7 @@ import static et.edu.aau.blackout.algorithms.GraphTest.*;
 class PlannerTest {
     private final GridSimulator simulator = new GridSimulator();
     private static PowerLine tie(String a, String b, double km) {
-        return new PowerLine(a + b, a, b, km, 1, false);
+        return new PowerLine(a + b, a, b, km, 10000, false);
     }
 
     @Test void exactSourceCapacityAndDeterministicIdBreakTies() {

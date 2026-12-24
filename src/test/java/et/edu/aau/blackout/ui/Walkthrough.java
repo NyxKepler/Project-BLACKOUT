@@ -41,7 +41,7 @@ public final class Walkthrough extends Application {
     @SuppressWarnings("unchecked")
     @Override public void start(Stage stage) {
         var c = new AppController();
-        var dashboard = new Dashboard(c, stage);
+        var dashboard = new Workspace(c, stage);
         var scene = new Scene(dashboard, Integer.getInteger("blackout.width", 1340), Integer.getInteger("blackout.height", 850));
         scene.getStylesheets().add(Objects.requireNonNull(getClass().getResource("/blackout.css")).toExternalForm());
         dashboard.shortcuts(scene);
@@ -49,6 +49,9 @@ public final class Walkthrough extends Application {
         stage.show();
         Platform.runLater(() -> {
             try {
+                capture(scene,"-home");
+                ((Button)scene.lookup("#continue")).fire();
+                scene.getRoot().applyCss();scene.getRoot().layout();
                 check(scene.lookup("#fail").isDisabled());
                 var elements = (ComboBox<String>) scene.lookup("#elements");
                 var scenarios = (ComboBox<Scenario>) scene.lookup("#presets");
@@ -66,13 +69,25 @@ public final class Walkthrough extends Application {
                 check(c.affected().getFirst().id().equals("H1"));
                 press(scene, KeyCode.SPACE);
                 check(c.current().result().plan().size() == 3);
+                check(scene.lookup("#hospital").isVisible());
                 capture(scene, "-g1");
-                var file = Files.createTempFile("blackout-walkthrough", ".txt");
-                check(c.export(Optional.of(file)));
-                check(Files.readString(file).contains("Close TL3"));
-                if (System.getProperty("blackout.capture") != null)
-                    Files.copy(file, Path.of(System.getProperty("blackout.capture") + "-G1.txt"), StandardCopyOption.REPLACE_EXISTING);
-                Files.delete(file);
+                var export = (MenuButton) scene.lookup("#export");
+                check(export.getItems().stream().map(MenuItem::getText).toList().equals(List.of("PNG", "CSV")));
+                var file = Files.createTempFile("blackout", ".csv");
+                var png = Files.createTempFile("blackout", ".png");
+                try {
+                    dashboard.grid.saveReport(file, "CSV");
+                    dashboard.grid.saveReport(png, "PNG");
+                    check(Files.readString(file).contains("3000,0,3000,Offline"));
+                    check(ImageIO.read(png.toFile()).getWidth() > 300);
+                    if (System.getProperty("blackout.capture") != null) {
+                        Files.copy(png, Path.of(System.getProperty("blackout.capture") + "-grid.png"), StandardCopyOption.REPLACE_EXISTING);
+                        Files.copy(file, Path.of(System.getProperty("blackout.capture") + "-areas.csv"), StandardCopyOption.REPLACE_EXISTING);
+                    }
+                } finally {
+                    Files.delete(file);
+                    Files.delete(png);
+                }
                 elements.setValue("T2");
                 ((Button) scene.lookup("#restore")).fire();
                 check(!c.changed());
@@ -82,6 +97,87 @@ public final class Walkthrough extends Application {
                 ((Button) scene.lookup("#load")).fire();
                 check(c.current().result().kpis().overloads() == 2);
                 capture(scene, "-g5");
+                var slider = (Slider) scene.lookup("#demand");
+                slider.setValue(100);
+                check(c.display().kpis().overloads() == 0);
+                scenarios.setValue(Scenario.G1);
+                ((Button) scene.lookup("#load")).fire();
+                ((Button) scene.lookup("#recover")).fire();
+                ((Button) scene.lookup("#compare")).fire();
+                check(c.display().affected().size() == 1);
+                ((Button) scene.lookup("#apply")).fire();
+                check(c.display().kpis().suppliedKw() == 20300);
+                capture(scene, "-applied");
+                ((Button) scene.lookup("#compare")).fire();
+                check(c.display().affected().size() == 4);
+                ((Button) scene.lookup("#undo")).fire();
+                check(c.current().result().affected().size() == 4);
+                ((Button) scene.lookup("#redo")).fire();
+                check(c.current().result().affected().size() == 1);
+                scenarios.setValue(Scenario.G2);
+                ((Button) scene.lookup("#load")).fire();
+                press(scene, KeyCode.SPACE);
+                check(c.projection().affected().contains("H2"));
+                scenarios.setValue(Scenario.G0);
+                ((Button) scene.lookup("#load")).fire();
+                if (System.getProperty("blackout.capture") != null)
+                    check(c.saveGrid(Path.of(System.getProperty("blackout.capture") + "-sample.json")));
+                ((Button) scene.lookup("#theme")).fire();
+                ((Button) scene.lookup("#scan")).fire();
+                var timer = new javafx.animation.PauseTransition(javafx.util.Duration.seconds(15));
+                Object wait = new Object();
+                timer.setOnFinished(e -> Platform.exitNestedEventLoop(wait, false));
+                c.property().addListener((o, a, b) -> {
+                    if (timer.getStatus() == javafx.animation.Animation.Status.RUNNING && !c.impacts().isEmpty())
+                        Platform.runLater(() -> Platform.exitNestedEventLoop(wait, true));
+                });
+                timer.play();
+                check(Boolean.TRUE.equals(Platform.enterNestedEventLoop(wait)));
+                timer.stop();
+                check(c.impacts().size() == 41);
+                capture(scene, "-scan");
+                elements.setValue("S1");
+                ((Button) scene.lookup("#tab7")).fire();
+                capture(scene, "-inspect");
+                ((Button) scene.lookup("#tab6")).fire();
+                check(!c.events().isEmpty());
+                check(scene.lookup("#play") == null && scene.lookup("#mode") == null);
+                check(scene.lookup("#navTraining") == null && scene.lookup("#navReports") == null);
+                dashboard.open("Live telemetry");
+                dashboard.applyCss();
+                dashboard.layout();
+                ((Button) scene.lookup("#raise")).fire();
+                check(c.display().basedOn().demandScale() == 1.05);
+                check(scene.getRoot().lookupAll(".chart").size() == 2);
+                capture(scene, "-telemetry");
+                dashboard.theme(false);dashboard.open("Builder");var builder=dashboard.builder;
+                dashboard.applyCss();dashboard.layout();
+                builder.add("Transformer",new javafx.geometry.Point2D(540,155));
+                check(builder.draft.nodes().size()==19&&c.grid().nodes().size()==18);
+                ((ToggleButton)scene.lookup("#toolTie")).fire();
+                builder.pick("S1",null);builder.pick("T5",null);
+                check(builder.draft.lines().size()==24);
+                ((Button)scene.lookup("#undoDraft")).fire();check(builder.draft.lines().size()==23);
+                ((Button)scene.lookup("#redoDraft")).fire();
+                ((ToggleButton)scene.lookup("#toolSelect")).fire();builder.pick("T5",null);
+                ((Button)scene.lookup("#removeAsset")).fire();check(builder.draft.lines().size()==23);
+                ((Button)scene.lookup("#undoDraft")).fire();check(builder.draft.lines().size()==24);
+                builder.pick("T5",null);
+                capture(scene,"-builder");((Button)scene.lookup("#runDraft")).fire();
+                check(c.grid().nodes().size()==19);
+                c.load(Scenario.G0);
+                dashboard.open("Grid");dashboard.applyCss();dashboard.layout();
+                if(!dashboard.grid.cascade.isSelected())dashboard.grid.cascade.fire();
+                c.scale(1.25);
+                var timerTest=new javafx.animation.PauseTransition(javafx.util.Duration.seconds(3.6));
+                timerTest.setOnFinished(e->Platform.exitNestedEventLoop(timerTest,true));timerTest.play();
+                Platform.enterNestedEventLoop(timerTest);
+                check(c.display().basedOn().failed().contains("T2"));
+                check(!c.display().basedOn().open().contains("TL1"));dashboard.grid.cascade.fire();
+                c.load(Scenario.G0);
+                capture(scene,"-overview");dashboard.theme(true);capture(scene,"-night");
+                System.out.println("PASS: telemetry, PNG and CSV, grid editor and automatic overload trip");
+                System.out.println("PASS: preview, apply, undo/redo, scale, heat, dark, inspector, log");
                 System.out.println("PASS: line hit, F, R, scenario load, Space, plan, export, restore, reset, overloads");
             } catch (Throwable ex) {
                 failure = ex;

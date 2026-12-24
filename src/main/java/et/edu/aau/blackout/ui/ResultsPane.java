@@ -16,13 +16,12 @@ final class ResultsPane extends VBox {
     private final VBox rows = new VBox();
     private final List<Button> tabs = new ArrayList<>();
     private int active;
-
     ResultsPane(AppController controller) {
         this.controller = controller;
         getStyleClass().add("card");
         var strip = new HBox(6);
         strip.getStyleClass().add("strip");
-        for (String name : List.of("Overview", "Loads", "Affected", "Recovery", "Unrestorable")) {
+        for (String name : List.of("Overview", "Loads", "Affected", "Recovery", "Unrestorable", "N−1 ranking", "Event log", "Inspector")) {
             int index = tabs.size();
             var tab = new Button(name);
             tab.setId("tab" + index);
@@ -46,7 +45,7 @@ final class ResultsPane extends VBox {
     }
 
     void render() {
-        var r = controller.current().result();
+        var r = controller.display();
         tabs.get(2).setText("Affected   " + r.affected().size());
         tabs.get(3).setText("Recovery" + (r.recoveryRequested() ? "   " + r.plan().size() : ""));
         tabs.get(4).setText("Unrestorable" + (r.recoveryRequested() ? "   " + r.unrestorable().size() : ""));
@@ -62,6 +61,10 @@ final class ResultsPane extends VBox {
             case 1 -> {
                 for (var t : r.loads()) load(r, t.id(), t.loadKw(), t.ratedKw(), t.utilisation());
                 for (var s : r.sourceLoads()) load(r, s.id(), s.loadKw(), s.ratedKw(), s.utilisation());
+                for (var l : controller.grid().lines().values()) {
+                    int kw = r.allocation().load(l.id());
+                    load(r, l.id(), kw, l.capacityKw(), (double) kw / l.capacityKw());
+                }
             }
             case 2 -> {
                 for (var c : controller.affected()) row(c.id() + "    P" + c.priority(), c.name(),
@@ -85,6 +88,38 @@ final class ResultsPane extends VBox {
                 for (var u : r.unrestorable()) row(u.consumerId(), u.reason().toString().replace('_', ' '), u.detail());
                 if (r.unrestorable().isEmpty()) empty(r.recoveryRequested() ? "No blocked areas." : "Run Recover to check each affected area.");
             }
+            case 5 -> {
+                if (controller.impacts().isEmpty()) empty("Run N−1 scan to rank further failures by weighted unmet demand.");
+                int i = 0;
+                for (var item : controller.impacts()) {
+                    row(++i + "    " + item.id(), formatMw(item.lostKw()) + " → " + formatMw(item.residualKw())
+                            + " unmet    ·    P1/P2 still out   " + (item.critical().isEmpty() ? "None" : String.join(", ", item.critical())),
+                            String.format(Locale.ROOT, "%.1f%% → %.1f%%    ·    %,d weighted kW", item.before(), item.after(), item.weightedKw()));
+                }
+            }
+            case 6 -> {
+                int count = controller.events().size();
+                for (String event : controller.events()) row("#" + count--, event, "");
+            }
+            case 7 -> {
+                String id = controller.current().selected();
+                var grid = controller.grid();
+                if (id == null) empty("Select a node or line to inspect its connections and load.");
+                else if (grid.nodes().containsKey(id)) {
+                    var n = grid.node(id);
+                    row(id, n.name() + "    ·    " + (n instanceof et.edu.aau.blackout.model.ConsumerArea a ?
+                            "P" + a.priority() + " demand " + formatMw(r.basedOn().scaled(a.demandKw())) : n.describe()), r.basedOn().failed().contains(id) ? "Failed" :
+                            r.allocation().reached().contains(id) ? "Energized" : "No power");
+                    row("Throughput", formatMw(r.allocation().load(id)), n.getType().toString());
+                    for (var line : grid.lines().values()) if (id.equals(line.from()) || id.equals(line.to()))
+                        row(line.id(), "Connected to " + line.other(id), r.basedOn().failed().contains(line.id()) ? "Failed" :
+                                r.basedOn().open().contains(line.id()) ? "Open" : "Closed");
+                } else {
+                    var line = grid.line(id);
+                    row(id, line.from() + " ↔ " + line.to(), String.format(Locale.ROOT, "%.2f km", line.lengthKm()));
+                    load(r, id, r.allocation().load(id), line.capacityKw(), (double) r.allocation().load(id) / line.capacityKw());
+                }
+            }
             default -> throw new IllegalStateException();
         }
     }
@@ -96,7 +131,8 @@ final class ResultsPane extends VBox {
         bar.setMaxWidth(Double.MAX_VALUE);
         if (ratio > 1) bar.getStyleClass().add("over");
         String status = r.basedOn().failed().contains(id) ? "Failed" : ratio > 1 ? "Overloaded" :
-                r.allocation().reached().contains(id) ? "Energized" : "No power";
+                r.basedOn().open().contains(id) ? "Open" :
+                r.allocation().reached().contains(id) || r.allocation().flow().containsKey(id) ? "Energized" : "No power";
         var text = new Label(formatMw(kw) + "   /   " + formatMw(rating));
         text.setMinWidth(165);
         cell(id, text, bar, String.format(Locale.ROOT, "%6.2f%%     %s", ratio * 100, status));

@@ -14,7 +14,7 @@ class GraphTest {
     }
     static PowerSource source(String id, int capacity) { return new PowerSource(id, id, 0, 0, capacity, true); }
     static Transformer transformer(String id, int rating) { return new Transformer(id, id, 0, 0, rating); }
-    static PowerLine edge(String a, String b, double km) { return new PowerLine(a + b, a, b, km, 1, true); }
+    static PowerLine edge(String a, String b, double km) { return new PowerLine(a + b, a, b, km, 10000, true); }
 
     @Test void terminalsAndCascades() {
         var grid = new GridBuilder().add(source("S", 500)).add(transformer("A", 500))

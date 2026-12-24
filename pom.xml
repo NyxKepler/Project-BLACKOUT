@@ -3,7 +3,7 @@
   <modelVersion>4.0.0</modelVersion>
   <groupId>et.edu.aau</groupId>
   <artifactId>blackout</artifactId>
-  <version>1.0</version>
+  <version>2.0</version>
   <properties>
     <maven.compiler.release>21</maven.compiler.release>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
@@ -11,6 +11,9 @@
     <junit.version>5.11.4</junit.version>
   </properties>
   <dependencies>
+    <dependency>
+      <groupId>com.google.code.gson</groupId><artifactId>gson</artifactId><version>2.13.2</version>
+    </dependency>
     <dependency>
       <groupId>org.openjfx</groupId><artifactId>javafx-controls</artifactId><version>${javafx.version}</version>
     </dependency>

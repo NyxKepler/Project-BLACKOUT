@@ -4,20 +4,25 @@ import et.edu.aau.blackout.algorithms.*;
 import et.edu.aau.blackout.io.SampleGridFactory;
 import et.edu.aau.blackout.model.*;
 import et.edu.aau.blackout.network.*;
-import et.edu.aau.blackout.services.ReportService;
 import et.edu.aau.blackout.simulation.*;
 import javafx.beans.property.*;
 import java.io.IOException;
 import java.nio.file.Path;
-import java.time.LocalDateTime;
 import java.util.*;
 import static et.edu.aau.blackout.model.Units.formatMw;
 
 /** Single owner of the current selection, analysis snapshot and event transitions. */
 public final class AppController {
-    private final PowerGrid grid = SampleGridFactory.create();
+    private final PowerGrid sample = SampleGridFactory.create();
+    private PowerGrid grid = sample;
+    private final CommandHistory history = new CommandHistory();
+    private final List<String> events = new ArrayList<>();
+    private final Set<Long> applied = new HashSet<>();
+    private AnalysisResult before, after;
+    private boolean previous;
+    private long revision;
+    private List<ContingencyAnalyzer.Impact> impacts = List.of();
     private final GridSimulator simulator = new GridSimulator();
-    private final ReportService reports = new ReportService();
     private final ReadOnlyObjectWrapper<AppState> state = new ReadOnlyObjectWrapper<>();
     private long run;
 
@@ -25,11 +30,10 @@ public final class AppController {
     public PowerGrid grid() { return grid; }
     public AppState current() { return state.get(); }
     public ReadOnlyObjectProperty<AppState> property() { return state.getReadOnlyProperty(); }
-    public boolean changed() { return !current().result().basedOn().equals(grid.initial()); }
+    public boolean changed() { return grid != sample || !current().result().basedOn().equals(grid.initial()); }
 
     public void load(Scenario scenario) {
-        var result = simulator.analyze(grid, scenario.state(grid), ++run);
-        state.set(new AppState(scenario, null, result, summary(scenario.toString(), result)));
+        transition(sample, scenario.state(sample), scenario, null, scenario.toString(), true);
     }
 
     public void select(String id) {
@@ -56,8 +60,7 @@ public final class AppController {
             return;
         }
         Command command = new FaultCommand(s.selected(), fail);
-        var result = simulator.analyze(grid, command.apply(s.result().basedOn()), ++run);
-        state.set(new AppState(s.preset(), s.selected(), result, summary(command.describe(), result)));
+        transition(grid, command.apply(s.result().basedOn()), s.preset(), s.selected(), command.describe(), true);
     }
 
     public void recover() {
@@ -66,18 +69,173 @@ public final class AppController {
         String message = r.affected().isEmpty() ? "All areas have power. No recovery is needed." :
                 r.plan().size() + " of " + r.affected().size() + " affected areas can be restored. "
                 + "The preview leaves all switches unchanged.";
+        before = null;
+        after = simulator.project(grid, r);
+        previous = false;
+        record(message);
         state.set(new AppState(s.preset(), s.selected(), r, message));
     }
 
+    private CommandHistory.Snapshot snapshot() {
+        return new CommandHistory.Snapshot(grid, current().result().basedOn(), current().preset());
+    }
+
+    private void transition(PowerGrid g, GridState next, Scenario preset, String id, String event, boolean save) {
+        transition(g, next, preset, id, event, save, null);
+    }
+
+    private void transition(PowerGrid g, GridState next, Scenario preset, String id, String event,
+                            boolean save, AnalysisResult prior) {
+        var result = simulator.analyze(g, next, run + 1);
+        if (save && current() != null && (grid != g || !current().result().basedOn().equals(next)))
+            history.save(snapshot());
+        run++;
+        revision++;
+        grid = g;
+        impacts = List.of();
+        previous = false;
+        before = prior;
+        after = null;
+        record(event);
+        state.set(new AppState(preset, id, result, summary(event, result)));
+    }
+
+    private void record(String event) {
+        events.addFirst(event);
+        if (events.size() > 200) events.removeLast();
+    }
+
+    public List<String> events() { return List.copyOf(events); }
+    public boolean canUndo() { return history.canUndo(); }
+    public boolean canRedo() { return history.canRedo(); }
+    public boolean comparing() { return previous; }
+    public boolean canCompare() { return before != null || (after != null && !current().result().plan().isEmpty()); }
+    public AnalysisResult display() {
+        if (!previous) return current().result();
+        return before != null ? before : after;
+    }
+    public AnalysisResult projection() { return after == null ? current().result() : after; }
+    public String toggleLabel() { return previous ? "Show current" : before == null ? "Preview after" : "Show before"; }
+
+    public void compare() {
+        if (!canCompare()) return;
+        previous = !previous;
+        message(previous ? (before == null ? "Preview after switching. The live state is unchanged." :
+                "Before switching. Return to current to make changes.") : "Viewing the current grid.");
+    }
+
+    public void undo() { move(true); }
+    public void redo() { move(false); }
+    private void move(boolean undo) {
+        if (undo ? !canUndo() : !canRedo()) return;
+        var target = history.move(snapshot(), undo);
+        transition(target.grid(), target.state(), target.preset(), null, undo ? "Undo" : "Redo", false);
+    }
+
+    public boolean apply() { return apply(current().result()); }
+    public boolean apply(AnalysisResult plan) {
+        if (applied.contains(plan.runNumber())) {
+            message("This plan was already applied.");
+            return false;
+        }
+        if (plan != current().result()) {
+            message("The grid changed since this plan was made. Run Recover again.");
+            return false;
+        }
+        var command = new ApplyPlanCommand(plan);
+        try {
+            var next = command.apply(plan.basedOn());
+            transition(grid, next, current().preset(), current().selected(), command.describe(), true, plan);
+            applied.add(plan.runNumber());
+            return true;
+        } catch (InvalidGridException ex) {
+            message(ex.getMessage());
+            return false;
+        }
+    }
+
+    public long revision() { return revision; }
+    public List<ContingencyAnalyzer.Impact> impacts() { return impacts; }
+    public boolean publishScan(long version, List<ContingencyAnalyzer.Impact> result) {
+        if (version != revision) return false;
+        impacts = List.copyOf(result);
+        message("Scanned " + result.size() + " further failures. Ranked by weighted unserved demand after recovery.");
+        return true;
+    }
+
+    public String scenarioName() {
+        var s = current();
+        return grid != sample ? "Imported grid" :
+                s.preset() + (s.preset().state(grid).equals(s.result().basedOn()) ? "" : " (modified)");
+    }
+
+    public void switchTie(String id) {
+        if (comparing() || !grid.lines().containsKey(id) || grid.line(id).initiallyClosed()) return;
+        GridState state = current().result().basedOn();
+        if (state.failed().contains(id)) {
+            message("Restore the failed tie first.");
+            return;
+        }
+        boolean close = state.open().contains(id);
+        GridState next = close ? state.withClosed(id) : state.withOpen(id);
+        transition(grid, next, current().preset(), id, (close ? "Closed " : "Opened ") + id, true);
+    }
+
+    public void step(Dynamics clock){
+        var old=current().result();
+        var next=clock.tick(grid,old);
+        if(next!=old.basedOn()){
+            var ids=new TreeSet<>(next.failed());ids.removeAll(old.basedOn().failed());
+            var ties=new TreeSet<>(old.basedOn().open());ties.removeAll(next.open());
+            transition(grid,next,current().preset(),null,"Trip "+ids+" · emergency transfer "+ties,true);
+        }
+    }
+
+    public void scale(double value) {
+        InvalidGridException.require(value >= .8 && value <= 1.5, "Scale must be 0.8 to 1.5.");
+        var s = current();
+        var old = s.result().basedOn();
+        if (old.demandScale() == value) return;
+        transition(grid, new GridState(old.failed(), old.open(), value), s.preset(), s.selected(),
+                "Demand ×" + value, true);
+    }
+
+    public void runDraft(PowerGrid draft){
+        Editor.validate(draft);
+        transition(draft,draft.initial(),Scenario.G0,null,"Run edited topology",true);
+    }
+
+    public boolean openGrid(Path path) {
+        try {
+            var imported = new et.edu.aau.blackout.io.GridJson().read(path);
+            transition(imported.grid(), imported.state(), Scenario.G0, null, "Loaded " + path.getFileName(), true);
+            return true;
+        } catch (IOException | SecurityException | InvalidGridException e) {
+            message(e instanceof InvalidGridException ? e.getMessage() : "Could not read the grid file.");
+            return false;
+        }
+    }
+
+    public boolean saveGrid(Path path) {
+        try {
+            new et.edu.aau.blackout.io.GridJson().write(path, grid, current().result().basedOn());
+            message("Saved grid to " + path.getFileName());
+            return true;
+        } catch (IOException | SecurityException e) {
+            message("Could not write the grid file.");
+            return false;
+        }
+    }
+
     public List<ConsumerArea> affected() {
-        var r = current().result();
+        var r = display();
         return grid.ofType(ConsumerArea.class).stream().filter(a -> r.affected().contains(a.id()))
                 .sorted(RecoveryPlanner.order(r.basedOn())).toList();
     }
 
     /** Cumulative load on the route's nearest transformer or direct source. */
     public String effect(Route route) {
-        var r = current().result();
+        var r = display();
         String id = route.nodeIds().get(1);
         int load = r.allocation().load(id);
         for (var p : r.plan()) {
@@ -90,23 +248,7 @@ public final class AppController {
 
     private void message(String text) {
         var s = current();
+        record(text);
         state.set(new AppState(s.preset(), s.selected(), s.result(), text));
-    }
-
-    public String report() {
-        var s = current();
-        String scenario = s.preset() + (s.preset().state(grid).equals(s.result().basedOn()) ? "" : " (modified)");
-        return reports.render(grid, s.result(), scenario, LocalDateTime.now());
-    }
-
-    public boolean export(Optional<Path> path) {
-        try {
-            boolean saved = reports.save(path, report());
-            message(saved ? "Saved report to " + path.get() : "Export cancelled.");
-            return saved;
-        } catch (IOException | SecurityException ex) {
-            message("Could not save the report. Choose a writable file and try again.");
-            return false;
-        }
     }
 }
