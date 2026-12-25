@@ -10,12 +10,15 @@ import java.util.*;
 
 final class Kit {
     private Kit() {}
-    static final Image LOGO = new Image(Kit.class.getResource("/logo.png").toString());
+    // These PNGs are the same frames embedded in favicon.ico, sized for small displays.
+    static Image logo(int size) {
+        var resource = Objects.requireNonNull(Kit.class.getResource("/icons/" + size + ".png"));
+        return new Image(resource.toExternalForm());
+    }
 
     static Node icon(String name) {
         var path = new javafx.scene.shape.SVGPath();
         path.setContent(switch (name) {
-            case "brand" -> "M14 1 L4 14 H11 L10 23 L20 10 H13 Z";
             case "Home" -> "M3 10 L12 3 L21 10 V21 H15 V14 H9 V21 H3 Z";
             case "Grid" -> "M9 3 H15 V9 H9 Z M12 9 V13 M5 16 V13 H19 V16 M2 16 H8 V22 H2 Z M16 16 H22 V22 H16 Z";
             case "Builder" -> "M4 15 L16 3 Q17 2 18 3 L21 6 Q22 7 21 8 L9 20 L3 21 Z M14 5 L19 10 M14 21 H22";
@@ -28,10 +31,8 @@ final class Kit {
             default -> throw new IllegalArgumentException(name);
         });
         path.getStyleClass().add("glyph");
-        if (name.equals("brand")) path.getStyleClass().add("bolt");
-        double scale = name.equals("brand") ? 1 : .8;
-        path.setScaleX(scale);
-        path.setScaleY(scale);
+        path.setScaleX(.8);
+        path.setScaleY(.8);
         path.setMouseTransparent(true);
         return path;
     }

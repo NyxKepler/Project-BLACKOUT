@@ -19,10 +19,12 @@ public final class MainApp extends Application {
         stage.setTitle("BLACKOUT  /  Grid simulator");
         stage.setMinWidth(Math.min(1040, bounds.getWidth()));
         stage.setMinHeight(Math.min(710, bounds.getHeight()));
-        stage.getIcons().add(Kit.LOGO);
+        stage.getIcons().setAll(Kit.logo(256), Kit.logo(48), Kit.logo(32), Kit.logo(16));
         stage.setScene(scene);
         stage.show();
         if (getParameters().getRaw().contains("--smoke")) {
+            if (stage.getIcons().stream().anyMatch(javafx.scene.image.Image::isError))
+                throw new AssertionError("Window icon failed to load");
             dashboard.open("Builder");
             dashboard.open("Grid");
             controller.load(et.edu.aau.blackout.application.Scenario.G1);

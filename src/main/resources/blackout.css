@@ -67,7 +67,6 @@
     -fx-stroke-line-cap: round;
     -fx-stroke-line-join: round;
 }
-.bolt { -fx-fill: -accent; -fx-stroke: -accent; }
 
 /* Buttons, fields and popup lists */
 .button, .menu-button, .combo-box, .toggle-button, .text-field {

@@ -9,6 +9,8 @@ import et.edu.aau.blackout.network.PowerGrid;
 import javafx.concurrent.Task;
 import javafx.scene.Scene;
 import javafx.scene.control.*;
+import javafx.scene.effect.ColorAdjust;
+import javafx.scene.image.ImageView;
 import javafx.scene.input.*;
 import javafx.scene.layout.*;
 import java.io.IOException;
@@ -34,8 +36,11 @@ final class Dashboard extends BorderPane {
     private final Label scenario = label("", "caption");
     private boolean syncing, dark;
     private final Button theme = new Button();
+    private final ImageView mark = new ImageView(Kit.logo(28));
     void setNight(boolean night) {
         dark = night;
+        // Lift the navy circuit traces against charcoal without adding a backdrop.
+        mark.setEffect(night ? new ColorAdjust(0, 0, .35, 0) : null);
         theme.setGraphic(Kit.icon(night ? "sun" : "moon"));
         String action = night ? "Use light mode" : "Use dark mode";
         theme.setAccessibleText(action);
@@ -191,7 +196,8 @@ final class Dashboard extends BorderPane {
             group.visibleProperty().bind(workspace.page.textProperty().isEqualTo("Grid"));
             group.managedProperty().bind(group.visibleProperty());
         }
-        var brand = Kit.row(Kit.icon("brand"), label("BLACKOUT", "brand"), label("/", "divider"), workspace.page);
+        mark.setId("brandMark");
+        var brand = Kit.row(mark, label("BLACKOUT", "brand"), label("/", "divider"), workspace.page);
         brand.setMinWidth(Region.USE_PREF_SIZE);
         var h = new HBox(10, brand, controls, space(), search, actions, theme, button("Help", "help", this::help));
         h.setAlignment(Pos.CENTER_LEFT);

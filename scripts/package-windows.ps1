@@ -13,7 +13,9 @@ Copy-Item "$Repository\com\google\code\gson\gson\2.13.2\gson-2.13.2.jar" $inputD
 foreach ($module in @("base", "graphics", "controls")) {
     Copy-Item "$Repository\org\openjfx\javafx-$module\21.0.6\javafx-$module-21.0.6-win.jar" $inputDir
 }
-& "$javaDir\jpackage.exe" --type app-image --name BLACKOUT --app-version 2.0 --input $inputDir --dest $Destination --main-jar blackout-2.0.jar --main-class et.edu.aau.blackout.ui.Launcher --add-modules java.desktop,java.logging,java.prefs,java.xml,java.scripting,jdk.unsupported,jdk.unsupported.desktop,jdk.charsets,jdk.crypto.ec --java-options "--enable-native-access=ALL-UNNAMED"
+& "$javaDir\jpackage.exe" --type app-image --name BLACKOUT --app-version 2.0 --input $inputDir --dest $Destination `
+    --icon "$root\src\main\resources\favicon.ico" --main-jar blackout-2.0.jar --main-class et.edu.aau.blackout.ui.Launcher `
+    --add-modules java.desktop,java.logging,java.prefs,java.xml,java.scripting,jdk.unsupported,jdk.unsupported.desktop,jdk.charsets,jdk.crypto.ec --java-options "--enable-native-access=ALL-UNNAMED"
 if ($LASTEXITCODE -ne 0) { throw "jpackage failed." }
 $folder = Join-Path $Destination 'BLACKOUT'
 Copy-Item "$root\README.md" $folder

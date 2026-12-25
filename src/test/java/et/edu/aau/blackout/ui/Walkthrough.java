@@ -54,6 +54,16 @@ public final class Walkthrough extends Application {
         }
     }
 
+    private static void checkBrand(Scene scene) {
+        var mark = (javafx.scene.image.ImageView)scene.lookup("#brandMark");
+        var label = scene.lookup(".brand");
+        var icon = mark.getImage();
+        check(!icon.isError() && icon.getWidth() == 28 && icon.getHeight() == 28);
+        check(icon.getPixelReader().getColor(0, 0).getOpacity() == 0);
+        check((mark.getEffect() != null) == scene.getRoot().getStyleClass().contains("night"));
+        check(Math.abs(mark.getBoundsInParent().getCenterY() - label.getBoundsInParent().getCenterY()) <= 1);
+    }
+
     private static void capture(Scene scene, String suffix) throws Exception {
         String base = System.getProperty("blackout.capture");
         if (base == null) return;
@@ -80,11 +90,13 @@ public final class Walkthrough extends Application {
                 check(scene.getRoot().lookupAll(".rail .button").size() == 3);
                 checkSurface((Region)scene.lookup(".panel"), true);
                 capture(scene,"-home");
+                checkBrand(scene);
                 ((Button)scene.lookup("#theme")).fire();
                 check(!dashboard.night);
                 dashboard.applyCss();
                 checkSurface((Region)scene.lookup(".panel"), false);
                 capture(scene,"-home-light");
+                checkBrand(scene);
                 ((Button)scene.lookup("#continue")).fire();
                 scene.getRoot().applyCss();scene.getRoot().layout();
                 check(scene.lookup("#fail").isDisabled());
